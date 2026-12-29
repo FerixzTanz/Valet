@@ -30,11 +30,11 @@ final class Fake implements CarPort, Out, Store {
         raw.put(Sig.BRAKE, 0);
         seat(false);
         rear(1, 1, 1);
-        for (Sig s : new Sig[] {Sig.DRIVER_DOOR, Sig.FRUNK, Sig.TRUNK, Sig.CHARGE_PORT, Sig.SENTRY, Sig.REAR_CLIMATE}) {
+        for (Sig s : new Sig[] {Sig.SENTRY, Sig.REAR_CLIMATE}) {
             raw.put(s, 0);
         }
         for (OpenItem i : OpenItem.values()) {
-            raw.put(i.sig, i.sig.isFloat() ? (Object) 0f : (Object) 0);
+            raw.put(i.sig, 0);
         }
         raw.put(Sig.LOCK, 0);
         raw.put(Sig.DRIVE_MODE, 0x22010102);
@@ -57,10 +57,8 @@ final class Fake implements CarPort, Out, Store {
             setup.learn(i.name(), true);
             setup.learn(i.name(), false);
         }
-        for (String s : new String[] {Setup.DOOR, Setup.REAR}) {
-            setup.learn(s, true);
-            setup.learn(s, false);
-        }
+        setup.learn(Setup.REAR, true);
+        setup.learn(Setup.REAR, false);
         setup.saveHome(1.3000, 103.8000);
         for (Setup.Feature f : Setup.Feature.values()) {
             if (!setup.want(f, true)) {

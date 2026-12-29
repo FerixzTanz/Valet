@@ -30,8 +30,9 @@ public class PartsTest {
             assertNull(s.decode(null));
         }
         assertNull(Sig.TRUNK.decode(2));
-        assertNull("noise means no data", Sig.DRIVER_WINDOW.decode(1e-40f));
-        assertEquals(0f, Sig.DRIVER_WINDOW.decode(0f));
+        assertNull("a door on its way", Sig.REAR_LEFT_DOOR.decode(0x21020101));
+        assertNull("noise means no data", Sig.THROTTLE.decode(1e-40f));
+        assertEquals(0f, Sig.THROTTLE.decode(0f));
         assertEquals("regen None is a real answer", 0, Sig.REGEN.decode(0));
     }
 

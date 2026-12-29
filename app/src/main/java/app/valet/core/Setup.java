@@ -189,16 +189,6 @@ public final class Setup {
         return saw(what, true) && saw(what, false);
     }
 
-    public boolean anyItemProven() {
-        for (OpenItem item : OpenItem.values()) {
-            if (proven(item.name())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public static final String DOOR = "DRIVER_DOOR";
     public static final String REAR = "REAR_SEATS";
 
     // ---------------------------------------------------------------- home
@@ -254,7 +244,7 @@ public final class Setup {
             case SENTRY:
                 return hasHome() && passed(Check.SENTRY_TEST);
             case ALERT:
-                return proven(DOOR) && anyItemProven() && passed(Check.SOUND_INSIDE) && passed(Check.SOUND_OUTSIDE);
+                return proven(OpenItem.DRIVER_DOOR.name()) && passed(Check.SOUND_INSIDE) && passed(Check.SOUND_OUTSIDE);
             default:
                 return proven(REAR) && passed(Check.CLIMATE_BLOWS);
         }

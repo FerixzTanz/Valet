@@ -110,8 +110,6 @@ public final class Engine {
         for (OpenItem item : OpenItem.values()) {
             setup.learn(item.name(), item.open(state));
         }
-        Integer door = state.i(Sig.DRIVER_DOOR);
-        setup.learn(Setup.DOOR, door == null ? null : door == 1);
         setup.learn(Setup.REAR, state.rearOccupied());
     }
 

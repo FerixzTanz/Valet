@@ -1,33 +1,51 @@
 package app.valet.core;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * Something left open. The driver hears what it is while still in the seat; once out with the door closed, the
- * outside speaker chimes, and once more when the car is locked. No words outside: strangers need not know.
+ * A door or the trunk forgotten by a driver who is leaving. Locking is the sure sign of leaving, so that is the main
+ * check. Without locking, something counts as forgotten once it has stood open a while with no door or trunk moving:
+ * people getting out and unloading keep the alert quiet. Outside there is only a chime: strangers need not know more.
  */
 final class LeftOpen {
+    /** Open this long when the driver opens the door to leave: worth a word. Shorter is somebody getting out. */
+    static final long SPEAK_AFTER_MS = 20_000;
     static final long SPEAK_AGAIN_MS = 30_000;
-    static final long CHIME_AFTER_MS = 4_000;
-    static final long LOCK_CHIME_MS = 1_500;
+    static final int LOCK_CHIMES = 2;
     static final long APART_MS = 3_000;
-    /** A chime this late is about a moment that has passed, for instance because the car slept. */
+    static final long LOCK_WATCH_MS = 20_000;
+    /** After a gap this long the car has slept and the moment has passed. */
     static final long STALE_MS = 30_000;
+    private static final Sig[] SEATS = {Sig.DRIVER_SEAT, Sig.REAR_LEFT_SEAT, Sig.REAR_MIDDLE_SEAT, Sig.REAR_RIGHT_SEAT};
     private static final long SEATED_GRACE_MS = 3_000;
+    private static final long AWAKE_MS = 30_000;
 
     private final Setup setup;
     private final Out out;
 
-    private Boolean door;
+    private final Map<OpenItem, Boolean> last = new EnumMap<>(OpenItem.class);
+    private final Map<OpenItem, Long> openedAt = new EnumMap<>(OpenItem.class);
+    private final Map<Sig, Integer> seats = new EnumMap<>(Sig.class);
+    /** Already chimed for since it was opened. */
+    private final Set<OpenItem> told = EnumSet.noneOf(OpenItem.class);
     private Boolean locked;
+    private long lastTick = Long.MIN_VALUE / 2;
+    private long movedAt;
     private long seatedAt = Long.MIN_VALUE / 2;
     private long spokeAt = Long.MIN_VALUE / 2;
+    private long awakeUntil;
     private boolean leaving;
-    private boolean closedChimeDone;
-    private boolean lockChimeDone;
-    private long chimeAt = -1;
-    private long lockChimeAt = -1;
+    /** Locked since the driver got out: from here on only locking counts, not somebody fetching something. */
+    private boolean left;
+    private long lockedAt = -1;
+    private int lockChimes;
+    private long nextLockChime;
+    private long againAt = -1;
 
     LeftOpen(Setup setup, Out out) {
         this.setup = setup;
@@ -35,15 +53,12 @@ final class LeftOpen {
     }
 
     void tick(CarState s, long now, boolean active) {
+        boolean slept = now - lastTick > STALE_MS;
+        lastTick = now;
+        boolean doorOpened = watch(s, now);
         Boolean seated = s.driverSeated();
         if (Boolean.TRUE.equals(seated)) {
             seatedAt = now;
-        }
-        Integer d = s.i(Sig.DRIVER_DOOR);
-        Boolean doorNow = d == null ? null : d == 1;
-        boolean opened = Boolean.TRUE.equals(doorNow) && Boolean.FALSE.equals(door);
-        if (doorNow != null) {
-            door = doorNow;
         }
         Integer l = s.i(Sig.LOCK);
         boolean justLocked = l != null && l == 1 && Boolean.FALSE.equals(locked);
@@ -51,73 +66,152 @@ final class LeftOpen {
             locked = l == 1;
         }
         Integer gear = s.i(Sig.GEAR);
-        boolean stopped = gear == null || gear == Sig.GEAR_P;
-        if (!active || !stopped) {
+        if (!active || (gear != null && gear != Sig.GEAR_P) || slept) {
             reset();
             return;
         }
-
-        if (opened && now - seatedAt <= SEATED_GRACE_MS) {
+        if (doorOpened && now - seatedAt <= SEATED_GRACE_MS) {
+            reset();
             leaving = true;
-            closedChimeDone = false;
-            lockChimeDone = false;
-            List<Say> lines = open(s);
-            if (!lines.isEmpty() && now - spokeAt >= SPEAK_AGAIN_MS) {
-                spokeAt = now;
-                out.speak(lines);
-                out.log("Told the driver: " + lines);
-            }
+            told.clear();
+            speak(s, now);
         }
         if (!leaving) {
             return;
         }
-        if (Boolean.TRUE.equals(seated) && Boolean.FALSE.equals(door)) {
-            reset();
+        if (Boolean.TRUE.equals(seated)) {
+            if (Boolean.FALSE.equals(last.get(OpenItem.DRIVER_DOOR))) {
+                reset();
+            }
             return;
         }
-        boolean outAndClosed = Boolean.FALSE.equals(seated) && Boolean.FALSE.equals(door);
-        if (!outAndClosed) {
-            chimeAt = -1;
-        } else if (!closedChimeDone && chimeAt < 0 && !open(s).isEmpty()) {
-            chimeAt = now + CHIME_AFTER_MS;
-            out.stayAwake(20_000);
+        if (justLocked && setup.passed(Setup.Check.SOUND_LOCKED)) {
+            left = true;
+            againAt = -1;
+            lockedAt = now;
+            lockChimes = 0;
+            nextLockChime = now;
+            awake(now);
         }
-        if (justLocked && !lockChimeDone && setup.passed(Setup.Check.SOUND_LOCKED)) {
-            lockChimeAt = Math.max(now + LOCK_CHIME_MS, chimeAt < 0 ? 0 : chimeAt + APART_MS);
-            out.stayAwake(20_000);
-        }
-        if (chimeAt >= 0 && now >= chimeAt) {
-            closedChimeDone = true;
-            chime(s, now - chimeAt, "after closing the door");
-            chimeAt = -1;
-        }
-        if (lockChimeAt >= 0 && now >= lockChimeAt) {
-            lockChimeDone = true;
-            chime(s, now - lockChimeAt, "after locking");
-            lockChimeAt = -1;
+        if (lockedAt >= 0) {
+            afterLocking(s, now);
+        } else if (!left && seated != null) {
+            forgotten(s, now);
         }
     }
 
-    private void chime(CarState s, long late, String when) {
-        List<Say> open = open(s);
-        if (!open.isEmpty() && late < STALE_MS) {
+    /** Follows every door, the trunk and the seats; true when the driver's door has just opened. */
+    private boolean watch(CarState s, long now) {
+        boolean doorOpened = false;
+        for (Sig seat : SEATS) {
+            Integer v = s.i(seat);
+            Integer before = v == null ? null : seats.put(seat, v);
+            if (before != null && !before.equals(v)) {
+                movedAt = now;
+            }
+        }
+        for (OpenItem item : OpenItem.values()) {
+            Boolean open = item.open(s);
+            if (open == null) {
+                continue;
+            }
+            Boolean before = last.put(item, open);
+            if (before != null && !before.equals(open)) {
+                movedAt = now;
+                doorOpened |= open && item == OpenItem.DRIVER_DOOR;
+            }
+            if (!open) {
+                openedAt.remove(item);
+                told.remove(item);
+            } else if (!openedAt.containsKey(item)) {
+                openedAt.put(item, now);
+            }
+        }
+        return doorOpened;
+    }
+
+    private void speak(CarState s, long now) {
+        List<Say> lines = new ArrayList<>();
+        for (OpenItem item : open(s)) {
+            if (item.say != null && now - openedAt.get(item) >= SPEAK_AFTER_MS) {
+                lines.add(item.say);
+            }
+        }
+        if (!lines.isEmpty() && now - spokeAt >= SPEAK_AGAIN_MS) {
+            spokeAt = now;
+            out.speak(lines);
+            out.log("Told the driver: " + lines);
+        }
+    }
+
+    /** Two chimes. The trunk first gets time to finish closing, since many people lock while it still moves. */
+    private void afterLocking(CarState s, long now) {
+        List<OpenItem> found = new ArrayList<>();
+        for (OpenItem item : open(s)) {
+            if (now - lockedAt >= item.afterLockMs) {
+                found.add(item);
+            }
+        }
+        if (!found.isEmpty() && now >= nextLockChime) {
+            lockChimes++;
+            nextLockChime = now + APART_MS;
             out.chimeOutside();
-            out.log("Chimed outside " + when + ": " + open);
+            out.log("Chimed outside after locking: " + found);
+        }
+        if (lockChimes >= LOCK_CHIMES || now - lockedAt >= LOCK_WATCH_MS) {
+            lockedAt = -1;
+        }
+    }
+
+    /** Two chimes for each thing left standing open while nobody gets out and nothing else moves. */
+    private void forgotten(CarState s, long now) {
+        List<OpenItem> open = open(s);
+        if (againAt >= 0 && now >= againAt) {
+            againAt = -1;
+            if (open.stream().anyMatch(told::contains)) {
+                out.chimeOutside();
+            }
+        }
+        List<OpenItem> found = new ArrayList<>();
+        for (OpenItem item : open) {
+            if (told.contains(item)) {
+                continue;
+            }
+            if (now - Math.max(openedAt.get(item), movedAt) >= item.forgottenMs) {
+                found.add(item);
+            } else {
+                awake(now);
+            }
+        }
+        if (!found.isEmpty()) {
+            told.addAll(found);
+            againAt = now + APART_MS;
+            awake(now);
+            out.chimeOutside();
+            out.log("Chimed outside, left open: " + found);
+        }
+    }
+
+    private void awake(long now) {
+        if (now >= awakeUntil - AWAKE_MS / 3) {
+            awakeUntil = now + AWAKE_MS;
+            out.stayAwake(AWAKE_MS);
         }
     }
 
     private void reset() {
         leaving = false;
-        chimeAt = -1;
-        lockChimeAt = -1;
+        left = false;
+        lockedAt = -1;
+        againAt = -1;
     }
 
     /** Only things whose reading has been seen both open and closed on this car. */
-    private List<Say> open(CarState s) {
-        List<Say> list = new ArrayList<>();
+    private List<OpenItem> open(CarState s) {
+        List<OpenItem> list = new ArrayList<>();
         for (OpenItem item : OpenItem.values()) {
             if (setup.proven(item.name()) && Boolean.TRUE.equals(item.open(s))) {
-                list.add(item.say);
+                list.add(item);
             }
         }
         return list;

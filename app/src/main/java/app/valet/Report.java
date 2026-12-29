@@ -32,7 +32,6 @@ final class Report {
         for (Setup.Check c : Setup.Check.values()) {
             s.append("  ").append(c).append(": ").append(setup.passed(c) ? "passed" : "not passed").append('\n');
         }
-        s.append("  Driver door seen open and closed: ").append(yes(setup.proven(Setup.DOOR))).append('\n');
         s.append("  Back seats seen taken and empty: ").append(yes(setup.proven(Setup.REAR))).append('\n');
         for (OpenItem item : OpenItem.values()) {
             s.append("  ").append(item).append(" seen open: ").append(yes(setup.saw(item.name(), true)))

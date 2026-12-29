@@ -2,28 +2,31 @@ package app.valet.core;
 
 /** What the left open alert watches. */
 public enum OpenItem {
-    DRIVER_WINDOW(Sig.DRIVER_WINDOW, Say.DRIVER_WINDOW_OPEN),
-    PASSENGER_WINDOW(Sig.PASSENGER_WINDOW, Say.PASSENGER_WINDOW_OPEN),
-    REAR_LEFT_WINDOW(Sig.REAR_LEFT_WINDOW, Say.REAR_LEFT_WINDOW_OPEN),
-    REAR_RIGHT_WINDOW(Sig.REAR_RIGHT_WINDOW, Say.REAR_RIGHT_WINDOW_OPEN),
-    TRUNK(Sig.TRUNK, Say.TRUNK_OPEN),
-    FRUNK(Sig.FRUNK, Say.FRUNK_OPEN),
-    CHARGE_PORT(Sig.CHARGE_PORT, Say.CHARGE_PORT_OPEN);
-
-    /** A window resting a hair off its seal is not "left open". */
-    static final float WINDOW_OPEN_PERCENT = 3f;
+    /** Never spoken: the driver is the one opening it. */
+    DRIVER_DOOR(Sig.DRIVER_DOOR, null, 15_000, 1_500),
+    PASSENGER_DOOR(Sig.PASSENGER_DOOR, Say.PASSENGER_DOOR_OPEN, 20_000, 1_500),
+    REAR_LEFT_DOOR(Sig.REAR_LEFT_DOOR, Say.REAR_LEFT_DOOR_OPEN, 20_000, 1_500),
+    REAR_RIGHT_DOOR(Sig.REAR_RIGHT_DOOR, Say.REAR_RIGHT_DOOR_OPEN, 20_000, 1_500),
+    TRUNK(Sig.TRUNK, Say.TRUNK_OPEN, 60_000, 10_000);
 
     public final Sig sig;
+    /** Spoken inside, or null. */
     public final Say say;
+    /** Standing open this long with nothing moving means forgotten. */
+    final long forgottenMs;
+    /** Time to finish closing after the car is locked. */
+    final long afterLockMs;
 
-    OpenItem(Sig sig, Say say) {
+    OpenItem(Sig sig, Say say, long forgottenMs, long afterLockMs) {
         this.sig = sig;
         this.say = say;
+        this.forgottenMs = forgottenMs;
+        this.afterLockMs = afterLockMs;
     }
 
     /** True open, false closed, null unknown. */
     public Boolean open(CarState s) {
-        Float v = s.f(sig);
-        return v == null ? null : sig.isFloat() ? v >= WINDOW_OPEN_PERCENT : v == 1f;
+        Integer v = s.i(sig);
+        return v == null ? null : v == 1;
     }
 }

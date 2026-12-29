@@ -217,7 +217,7 @@ public class MainActivity extends AppCompatActivity {
                     open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
         }
         toggle(setup, Setup.Feature.SENTRY, "Sentry away from home", "Turns on when you shift to P, unless you are home. If the position is unclear, it turns on.");
-        toggle(setup, Setup.Feature.ALERT, "Left open alert", "Tells you by voice as you open your door, then chimes outside once you are out.");
+        toggle(setup, Setup.Feature.ALERT, "Left open alert", "Chimes outside if a door or the trunk is still open when you lock, or is left standing open.");
         toggle(setup, Setup.Feature.CLIMATE, "Rear climate follows the back seats", "On when someone or something is on a back seat, off a minute after all are empty.");
     }
 
@@ -298,15 +298,13 @@ public class MainActivity extends AppCompatActivity {
                     .append(open == null ? "no reading" : open ? "open" : "closed").append(proof(setup, item.name()));
         }
         card("Watched", items.toString());
-        Integer door = s.view().state.i(app.valet.core.Sig.DRIVER_DOOR);
-        card("Your door", (door == null ? "No reading" : door == 1 ? "Open" : "Closed") + proof(setup, Setup.DOOR));
         card("Voice inside", setup.passed(Setup.Check.SOUND_INSIDE) ? "Passed" : "Play it, then answer.",
                 action("Play", true, s::testVoice), heard(setup, Setup.Check.SOUND_INSIDE, true), heard(setup, Setup.Check.SOUND_INSIDE, false));
-        card("Chime outside", setup.passed(Setup.Check.SOUND_OUTSIDE) ? "Passed" : "Open your door or window and listen outside.",
+        card("Chime outside", setup.passed(Setup.Check.SOUND_OUTSIDE) ? "Passed" : "Open your door and listen outside.",
                 action("Play", true, () -> s.command(e -> s.chimeOutside())), heard(setup, Setup.Check.SOUND_OUTSIDE, true), heard(setup, Setup.Check.SOUND_OUTSIDE, false));
         String locked = s.result(Setup.Check.SOUND_LOCKED);
         card("Chime after locking", setup.passed(Setup.Check.SOUND_LOCKED) ? "Passed" : locked != null ? locked
-                        : "Optional. Finds out whether the outside speaker still works once the car is locked.",
+                        : "Finds out whether the outside speaker still works once the car is locked. Needed for the chime when you lock.",
                 action("Start", true, () -> s.command(e -> e.armLockTest(android.os.SystemClock.elapsedRealtime()))),
                 heard(setup, Setup.Check.SOUND_LOCKED, true), heard(setup, Setup.Check.SOUND_LOCKED, false));
         String[] levels = {"soft", "medium", "loud"};
@@ -344,20 +342,16 @@ public class MainActivity extends AppCompatActivity {
 
     static String label(OpenItem item) {
         switch (item) {
-            case DRIVER_WINDOW:
-                return "Driver's window";
-            case PASSENGER_WINDOW:
-                return "Front passenger window";
-            case REAR_LEFT_WINDOW:
-                return "Rear left window";
-            case REAR_RIGHT_WINDOW:
-                return "Rear right window";
-            case TRUNK:
-                return "Trunk";
-            case FRUNK:
-                return "Front trunk";
+            case DRIVER_DOOR:
+                return "Your door";
+            case PASSENGER_DOOR:
+                return "Front passenger door";
+            case REAR_LEFT_DOOR:
+                return "Rear left door";
+            case REAR_RIGHT_DOOR:
+                return "Rear right door";
             default:
-                return "Charge port";
+                return "Trunk";
         }
     }
 
@@ -380,7 +374,7 @@ public class MainActivity extends AppCompatActivity {
         card("Thanks to dts88", "Based on Zeekr Shortcut by dts88 (https://github.com/dts88/zeekr-shortcut-car)\n\n"
                 + "Found how to control sentry and the rear climate, how to reach the outside speaker, and to read back every change.");
         card("Thanks to nagy592", "ZeekCommand by nagy592 (https://github.com/nagy592/ZeekCommand)\n\n"
-                + "The idea for this app, and the regen, door, window, lock and back seat readings.");
+                + "The idea for this app, and the regen, door, lock and back seat readings.");
         note(asset("NOTICE.md"));
         note(asset("LICENSE"));
     }

@@ -46,9 +46,9 @@ public class AppTest {
         assertTrue(car.status(), car.connect(RuntimeEnvironment.getApplication()));
         assertTrue(car.rearClimateFound());
         Car.VALUES.put("s" + Sig.GEAR.id, Sig.GEAR_P);
-        Car.VALUES.put(Sig.DRIVER_WINDOW.id + "/16", 42f);
+        Car.VALUES.put(Sig.REAR_LEFT_DOOR.id + "/16", 1);
         assertEquals(Sig.GEAR_P, car.read(Sig.GEAR));
-        assertEquals(42f, car.read(Sig.DRIVER_WINDOW));
+        assertEquals(1, car.read(Sig.REAR_LEFT_DOOR));
         assertNull(Sig.LOCK.decode(car.read(Sig.LOCK)));
 
         List<String> heard = new ArrayList<>();

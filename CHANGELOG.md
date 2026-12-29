@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0-alpha
+
+- Left open now covers the four doors and the trunk only. Windows, front trunk and charge port are no longer watched.
+- Locking is the main check: two chimes if something is still open. The trunk gets ten seconds to finish closing.
+- Without locking, it chimes only for something forgotten: your door open for 15 seconds, another door for 20 or
+  the trunk for 60, counted from the last movement, so passengers getting out do not set it off. Before, it chimed four seconds after the driver's door closed.
+- The voice inside mentions only what has been open for 20 seconds, not passengers getting out.
+- To do in the car: open and close each passenger door once, so that Valet knows its reading works.
+
 ## 0.2.1-alpha
 
 - The floating button now looks like Veil's: small and round, orange in Highway, grey in Daily. The name shows beside

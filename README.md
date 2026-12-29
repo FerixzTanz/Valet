@@ -4,8 +4,10 @@ An app for the Zeekr 7X head unit that looks after four things:
 
 - **Drive presets.** Daily (Eco, regen High, steering Comfort) each time you get in. Highway (Eco, regen Low, steering Sport) with one tap, for one drive.
 - **Sentry away from home.** On when you shift to P, unless the car is home. If the position is unclear, it turns on.
-- **Left open alert.** As you open your door, a voice names the open window, trunk, front trunk or charge port. Once you
-  are out with the door closed, the outside speaker chimes. No words outside.
+- **Left open alert.** Doors and trunk. If one is still open when you lock, the outside speaker chimes twice. Without
+  locking, it also chimes when your door has stood open for 15 seconds, another door for 20 or the trunk for 60, counted from the
+  last time any door, the trunk or a seat changed, so people still getting out do not set it off. As
+  you open your door to leave, a voice names what has been open for a while. No words outside.
 - **Rear climate follows the back seats.** On when any back seat is taken, off a minute after all are empty.
 
 Experimental, for one car (right-hand drive, software 2.3). Nothing here has been proven on that car until its setup
@@ -30,7 +32,7 @@ Park, open Valet and allow location. Every feature stays off until its check has
    after each. Then run both tests and confirm what the car's menu shows.
 2. **Steering.** Under Drive presets, run the test and confirm what the car's menu shows. Until then presets leave steering alone.
 3. **Sentry.** Park at home, tap *Save this place as home*, then run the test. There is no address to type.
-4. **Left open.** Open and close each window, the trunk, front trunk, charge port and your door once. Play both sounds.
+4. **Left open.** Open and close each door and the trunk once. Play both sounds and run the locking test.
 5. **Rear climate.** Press on a back seat until it reads Taken, let go, then run the test and feel for air in the back.
 6. **Report.** Save or photograph it.
 
@@ -55,7 +57,7 @@ Valet exists because of two people who worked out how the car can be read and co
 - **dts88**, [Zeekr Shortcut](https://github.com/dts88/zeekr-shortcut-car): sentry, rear climate, the outside speaker,
   and the habit of reading back every change.
 - **nagy592**, [ZeekCommand](https://github.com/nagy592/ZeekCommand): the idea for this app, and the regen, door,
-  window, lock and back seat readings.
+  lock and back seat readings.
 
 Based on Zeekr Shortcut by dts88 (https://github.com/dts88/zeekr-shortcut-car). Neither author has reviewed or
 endorsed Valet. All sources and their licences are in `NOTICE.md`.

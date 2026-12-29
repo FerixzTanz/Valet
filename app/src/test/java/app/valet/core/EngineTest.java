@@ -278,43 +278,153 @@ public class EngineTest {
         f.said.clear();
     }
 
-    @Test
-    public void speaksInsideThenChimesOutsideThenChimesOnLock() {
-        parkedInTheSeat();
-        f.raw.put(Sig.REAR_LEFT_WINDOW, 40f);
-        f.run(1);
+    private void getOut() {
         f.raw.put(Sig.DRIVER_DOOR, 1);
         f.run(1);
-        assertEquals(Collections.singletonList(Say.REAR_LEFT_WINDOW_OPEN), f.said);
-        assertEquals(0, f.chimes);
         f.seat(false);
         f.run(3);
         f.raw.put(Sig.DRIVER_DOOR, 0);
-        f.run(3);
-        assertEquals("time to notice by yourself", 0, f.chimes);
+        f.run(1);
+    }
+
+    @Test
+    public void lockingWithADoorOpenChimesTwice() {
+        parkedInTheSeat();
+        f.raw.put(Sig.REAR_LEFT_DOOR, 1);
+        getOut();
+        assertTrue("somebody getting out is not worth a word", f.said.isEmpty());
+        f.run(10);
+        assertEquals(0, f.chimes);
+        f.raw.put(Sig.LOCK, 1);
         f.run(3);
         assertEquals(1, f.chimes);
-        f.run(60);
-        assertEquals("once only", 1, f.chimes);
+        f.run(3);
+        assertEquals(2, f.chimes);
+        f.run(300);
+        assertEquals("then quiet", 2, f.chimes);
+    }
+
+    @Test
+    public void aLockTheCarTakesBackStillChimes() {
+        parkedInTheSeat();
+        f.raw.put(Sig.PASSENGER_DOOR, 1);
+        getOut();
         f.raw.put(Sig.LOCK, 1);
-        f.run(5);
+        f.run(0.6);
+        f.raw.put(Sig.LOCK, 0);
+        f.run(6);
         assertEquals(2, f.chimes);
+    }
+
+    @Test
+    public void aTrunkStillClosingWhenLockedIsFine() {
+        parkedInTheSeat();
+        f.raw.put(Sig.TRUNK, 1);
+        getOut();
+        f.raw.put(Sig.LOCK, 1);
+        f.run(8);
+        f.raw.put(Sig.TRUNK, 0);
         f.run(60);
+        assertEquals(0, f.chimes);
+        f.raw.put(Sig.LOCK, 0);
+        f.raw.put(Sig.TRUNK, 1);
+        f.run(300);
+        assertEquals("fetching something later is not leaving", 0, f.chimes);
+        f.raw.put(Sig.LOCK, 1);
+        f.run(20);
+        assertEquals("but locking always checks", 2, f.chimes);
+    }
+
+    @Test
+    public void unloadingStaysQuietUntilNothingMoves() {
+        parkedInTheSeat();
+        f.raw.put(Sig.TRUNK, 1);
+        getOut();
+        for (int i = 0; i < 4; i++) {
+            f.raw.put(Sig.REAR_RIGHT_DOOR, 1);
+            f.run(15);
+            f.raw.put(Sig.REAR_RIGHT_DOOR, 0);
+            f.run(20);
+        }
+        assertEquals(0, f.chimes);
+        f.run(45);
+        assertEquals("forgotten", 2, f.chimes);
+        f.run(300);
+        assertEquals("not again", 2, f.chimes);
+    }
+
+    @Test
+    public void anOwnDoorLeftOpenChimes() {
+        parkedInTheSeat();
+        f.raw.put(Sig.DRIVER_DOOR, 1);
+        f.run(1);
+        f.seat(false);
+        f.run(13);
+        assertEquals(0, f.chimes);
+        f.run(6);
         assertEquals(2, f.chimes);
+        assertTrue(f.said.isEmpty());
+    }
+
+    @Test
+    public void passengersLeavingWithTheDriverStayUnflagged() {
+        f.rear(2, 1, 1);
+        parkedInTheSeat();
+        f.raw.put(Sig.PASSENGER_DOOR, 1);
+        f.run(2);
+        getOut();
+        f.raw.put(Sig.REAR_LEFT_DOOR, 1);
+        f.run(8);
+        f.raw.put(Sig.PASSENGER_DOOR, 0);
+        f.run(15);
+        f.rear(1, 1, 1);
+        f.run(15);
+        f.raw.put(Sig.REAR_LEFT_DOOR, 0);
+        f.run(5);
+        f.raw.put(Sig.LOCK, 1);
+        f.run(120);
+        assertTrue(f.said.isEmpty());
+        assertEquals(0, f.chimes);
+    }
+
+    @Test
+    public void aDoorThatDidNotLatchIsCaughtWithoutLocking() {
+        parkedInTheSeat();
+        f.raw.put(Sig.REAR_LEFT_DOOR, 1);
+        getOut();
+        f.run(17);
+        assertEquals(0, f.chimes);
+        f.run(3);
+        assertEquals(1, f.chimes);
+        f.raw.put(Sig.REAR_LEFT_DOOR, 0);
+        f.run(60);
+        assertEquals("closed after the first", 1, f.chimes);
+    }
+
+    @Test
+    public void theVoiceNamesWhatHasBeenOpenAWhile() {
+        parkedInTheSeat();
+        f.raw.put(Sig.TRUNK, 1);
+        f.run(25);
+        f.raw.put(Sig.REAR_LEFT_DOOR, 1);
+        f.run(2);
+        f.raw.put(Sig.DRIVER_DOOR, 1);
+        f.run(1);
+        assertEquals(Collections.singletonList(Say.TRUNK_OPEN), f.said);
+        f.run(120);
+        assertEquals("still in the seat", 0, f.chimes);
     }
 
     @Test
     public void silentWhenAllIsClosedOrClosedInTime() {
         parkedInTheSeat();
-        f.raw.put(Sig.DRIVER_DOOR, 1);
-        f.run(1);
-        f.seat(false);
-        f.raw.put(Sig.TRUNK, 1);
-        f.run(1);
-        f.raw.put(Sig.DRIVER_DOOR, 0);
+        f.raw.put(Sig.REAR_LEFT_DOOR, 1);
+        getOut();
+        f.run(5);
+        f.raw.put(Sig.REAR_LEFT_DOOR, 0);
         f.run(2);
-        f.raw.put(Sig.TRUNK, 0);
-        f.run(20);
+        f.raw.put(Sig.LOCK, 1);
+        f.run(60);
         assertTrue(f.said.isEmpty());
         assertEquals(0, f.chimes);
     }
@@ -322,13 +432,13 @@ public class EngineTest {
     @Test
     public void silentWhenGettingIn() {
         f.raw.put(Sig.TRUNK, 1);
-        f.run(10);
+        f.run(100);
         f.raw.put(Sig.DRIVER_DOOR, 1);
         f.run(2);
         f.seat(true);
         f.run(1);
         f.raw.put(Sig.DRIVER_DOOR, 0);
-        f.run(20);
+        f.run(100);
         assertFalse(f.said.contains(Say.TRUNK_OPEN));
         assertEquals(0, f.chimes);
     }
@@ -337,24 +447,24 @@ public class EngineTest {
     public void aChimeOverdueAfterSleepIsDropped() {
         parkedInTheSeat();
         f.raw.put(Sig.TRUNK, 1);
-        f.raw.put(Sig.DRIVER_DOOR, 1);
-        f.run(1);
-        f.seat(false);
-        f.raw.put(Sig.DRIVER_DOOR, 0);
-        f.run(1);
+        getOut();
         f.now += 3_600_000;
-        f.run(10);
+        f.run(100);
         assertEquals(0, f.chimes);
     }
 
     @Test
     public void aReadingStuckOnOpenIsNotAnnounced() {
-        f.prefs.remove("saw.FRUNK.no");
-        f.raw.put(Sig.FRUNK, 1);
+        f.prefs.remove("saw.REAR_LEFT_DOOR.no");
+        f.engine.state.set(Sig.REAR_LEFT_DOOR, 1);
+        f.raw.put(Sig.REAR_LEFT_DOOR, 1);
         parkedInTheSeat();
-        f.raw.put(Sig.DRIVER_DOOR, 1);
-        f.run(1);
+        f.run(25);
+        getOut();
+        f.raw.put(Sig.LOCK, 1);
+        f.run(60);
         assertTrue(f.said.isEmpty());
+        assertEquals(0, f.chimes);
     }
 
     // ------------------------------------------------------------ setup

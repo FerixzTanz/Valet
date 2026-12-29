@@ -18,13 +18,10 @@ public enum Sig {
     REAR_MIDDLE_SEAT(Kind.ZONE, 0x2D492100, 0x80),
     REAR_RIGHT_SEAT(Kind.ZONE, 0x2D492100, 0x40),
     DRIVER_DOOR(Kind.ZONE, 0x21020100, 0x1),
-    FRUNK(Kind.ZONE, 0x21020100, 0x10000000),
+    PASSENGER_DOOR(Kind.ZONE, 0x21020100, 0x4),
+    REAR_LEFT_DOOR(Kind.ZONE, 0x21020100, 0x10),
+    REAR_RIGHT_DOOR(Kind.ZONE, 0x21020100, 0x40),
     TRUNK(Kind.ZONE, 0x21020100, 0x20000000),
-    CHARGE_PORT(Kind.FUNC, 0x21020500, 0),
-    DRIVER_WINDOW(Kind.ZONE_FLOAT, 0x21030300, 0x10),
-    PASSENGER_WINDOW(Kind.ZONE_FLOAT, 0x21030300, 0x20),
-    REAR_LEFT_WINDOW(Kind.ZONE_FLOAT, 0x21030300, 0x100),
-    REAR_RIGHT_WINDOW(Kind.ZONE_FLOAT, 0x21030300, 0x200),
     LOCK(Kind.FUNC, 0x20100900, 0),
     DRIVE_MODE(Kind.FUNC, 0x22010100, 0),
     REGEN(Kind.FUNC, 0x20020500, 0),
@@ -35,7 +32,7 @@ public enum Sig {
     /** The function number is looked up by name on the car (IHvac.HVAC_FUNC_POWER), so the id here is 0. */
     REAR_CLIMATE(Kind.ZONE, 0, 0x80);
 
-    public enum Kind { FUNC, ZONE, ZONE_FLOAT, EVENT, VALUE }
+    public enum Kind { FUNC, ZONE, EVENT, VALUE }
 
     public static final int GEAR_N = 0x00200210;
     public static final int GEAR_D = 0x00200220;
@@ -55,7 +52,7 @@ public enum Sig {
     }
 
     public boolean isFloat() {
-        return kind == Kind.VALUE || kind == Kind.ZONE_FLOAT;
+        return kind == Kind.VALUE;
     }
 
     /** The raw answer as a Float (float kinds) or Integer, or null when it is not a real answer. */

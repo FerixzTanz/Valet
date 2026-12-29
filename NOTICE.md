@@ -8,7 +8,7 @@ Based on Zeekr Shortcut by dts88 (https://github.com/dts88/zeekr-shortcut-car)
 | What | Source | Licence |
 |---|---|---|
 | Sentry and rear climate settings, the outside speaker's audio bus, the pattern of reading back every change | [Zeekr Shortcut](https://github.com/dts88/zeekr-shortcut-car), Copyright (C) 2026 dts88 | GPL-3.0 with section 7 terms |
-| Regen, door, window, lock and back seat readings | [ZeekCommand](https://github.com/nagy592/ZeekCommand), Copyright (c) 2026 nagy592 | MIT |
+| Regen, door, lock and back seat readings | [ZeekCommand](https://github.com/nagy592/ZeekCommand), Copyright (c) 2026 nagy592 | MIT |
 | Reading the car through callbacks, the scan for unknown settings, gear, speed, pedal and steering readings | CAMCORDER, by the author of Valet | GPL-3.0 |
 | Colours, type sizes, switch, build setup | Veil, by the author of Valet, and [7xDash](https://github.com/zeekrownerapp-hub/7xdash-companion) | GPL-3.0 |
 | Spoken clips, generated with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its "alba" voice, trained on the [University of Edinburgh recordings](https://datashare.ed.ac.uk/handle/10283/3270) | University of Edinburgh | CC BY 4.0 |

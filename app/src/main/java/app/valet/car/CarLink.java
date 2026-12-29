@@ -47,7 +47,6 @@ public final class CarLink implements CarPort {
     private Object sensor;
     private Method get;
     private Method getZone;
-    private Method getFloatZone;
     private Method set;
     private Method setZone;
     private Method sensorEvent;
@@ -101,7 +100,6 @@ public final class CarLink implements CarPort {
             if (f != null) {
                 get = find(f.getClass(), "getFunctionValue", int.class);
                 getZone = find(f.getClass(), "getFunctionValue", int.class, int.class);
-                getFloatZone = find(f.getClass(), "getCustomizeFunctionValue", int.class, int.class);
                 set = find(f.getClass(), "setFunctionValue", int.class, int.class);
                 setZone = find(f.getClass(), "setFunctionValue", int.class, int.class, int.class);
             }
@@ -144,8 +142,6 @@ public final class CarLink implements CarPort {
             }
             case ZONE:
                 return invoke(getZone, function, id, s.zone);
-            case ZONE_FLOAT:
-                return invoke(getFloatZone, function, id, s.zone);
             case EVENT:
                 return invoke(sensorEvent, sensor, id);
             default:
