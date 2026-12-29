@@ -14,7 +14,7 @@ public class EngineTest {
     private static final double LAT = 1.3000;
     private static final double LON = 103.8000;
     /** About 111 m per 0.001 degree. */
-    private final Fake f = new Fake().ready();
+    private Fake f = new Fake().ready();
 
     private void sitDown() {
         f.run(6);
@@ -288,7 +288,7 @@ public class EngineTest {
     }
 
     @Test
-    public void lockingWithADoorOpenChimesTwice() {
+    public void lockingWithADoorOpenChimesSlowly() {
         parkedInTheSeat();
         f.raw.put(Sig.REAR_LEFT_DOOR, 1);
         getOut();
@@ -298,10 +298,10 @@ public class EngineTest {
         f.raw.put(Sig.LOCK, 1);
         f.run(3);
         assertEquals(1, f.chimes);
-        f.run(3);
-        assertEquals(2, f.chimes);
+        f.run(9);
+        assertEquals("slow and steady", 4, f.chimes);
         f.run(300);
-        assertEquals("then quiet", 2, f.chimes);
+        assertEquals("not for ever", 20, f.chimes);
     }
 
     @Test
@@ -312,8 +312,11 @@ public class EngineTest {
         f.raw.put(Sig.LOCK, 1);
         f.run(0.6);
         f.raw.put(Sig.LOCK, 0);
-        f.run(6);
-        assertEquals(2, f.chimes);
+        f.run(4);
+        assertEquals(1, f.chimes);
+        f.raw.put(Sig.PASSENGER_DOOR, 0);
+        f.run(100);
+        assertEquals("stops when closed", 1, f.chimes);
     }
 
     @Test
@@ -331,8 +334,8 @@ public class EngineTest {
         f.run(300);
         assertEquals("fetching something later is not leaving", 0, f.chimes);
         f.raw.put(Sig.LOCK, 1);
-        f.run(20);
-        assertEquals("but locking always checks", 2, f.chimes);
+        f.run(12);
+        assertEquals("but locking always checks", 1, f.chimes);
     }
 
     @Test
@@ -347,10 +350,10 @@ public class EngineTest {
             f.run(20);
         }
         assertEquals(0, f.chimes);
-        f.run(45);
-        assertEquals("forgotten", 2, f.chimes);
+        f.run(42);
+        assertEquals("forgotten", 1, f.chimes);
         f.run(300);
-        assertEquals("not again", 2, f.chimes);
+        assertEquals("not again", 20, f.chimes);
     }
 
     @Test
@@ -359,10 +362,13 @@ public class EngineTest {
         f.raw.put(Sig.DRIVER_DOOR, 1);
         f.run(1);
         f.seat(false);
-        f.run(13);
+        f.run(7);
         assertEquals(0, f.chimes);
-        f.run(6);
+        f.run(5);
         assertEquals(2, f.chimes);
+        f.seat(true);
+        f.run(30);
+        assertEquals("back in the seat", 2, f.chimes);
         assertTrue(f.said.isEmpty());
     }
 
@@ -399,6 +405,41 @@ public class EngineTest {
         f.raw.put(Sig.REAR_LEFT_DOOR, 0);
         f.run(60);
         assertEquals("closed after the first", 1, f.chimes);
+    }
+
+    @Test
+    public void stillUnlockedAMinuteAfterEverybodyLeft() {
+        parkedInTheSeat();
+        getOut();
+        f.run(55);
+        assertEquals(0, f.chimes);
+        f.run(300);
+        assertEquals(2, f.chimes);
+    }
+
+    @Test
+    public void noUnlockedReminderWhenItHasNoPlace() {
+        for (int why = 0; why < 5; why++) {
+            f = new Fake().ready();
+            parkedInTheSeat();
+            if (why == 0) {
+                f.setup.forgetHome();
+            } else if (why == 1) {
+                f.setup.setUnlockedReminder(false);
+            } else if (why == 2) {
+                f.rear(1, 2, 1);
+            } else if (why == 3) {
+                f.engine.track.fix(1.3, 103.8, 5f, false);
+            }
+            getOut();
+            if (why == 4) {
+                f.raw.put(Sig.LOCK, 1);
+                f.run(2);
+                f.raw.put(Sig.LOCK, 0);
+            }
+            f.run(300);
+            assertEquals("case " + why, 0, f.chimes);
+        }
     }
 
     @Test

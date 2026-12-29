@@ -3,7 +3,7 @@ package app.valet.core;
 /** What the left open alert watches. */
 public enum OpenItem {
     /** Never spoken: the driver is the one opening it. */
-    DRIVER_DOOR(Sig.DRIVER_DOOR, null, 15_000, 1_500),
+    DRIVER_DOOR(Sig.DRIVER_DOOR, null, 8_000, 1_500),
     PASSENGER_DOOR(Sig.PASSENGER_DOOR, Say.PASSENGER_DOOR_OPEN, 20_000, 1_500),
     REAR_LEFT_DOOR(Sig.REAR_LEFT_DOOR, Say.REAR_LEFT_DOOR_OPEN, 20_000, 1_500),
     REAR_RIGHT_DOOR(Sig.REAR_RIGHT_DOOR, Say.REAR_RIGHT_DOOR_OPEN, 20_000, 1_500),

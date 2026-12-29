@@ -217,7 +217,7 @@ public class MainActivity extends AppCompatActivity {
                     open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
         }
         toggle(setup, Setup.Feature.SENTRY, "Sentry away from home", "Turns on when you shift to P, unless you are home. If the position is unclear, it turns on.");
-        toggle(setup, Setup.Feature.ALERT, "Left open alert", "Chimes outside if a door or the trunk is still open when you lock, or is left standing open.");
+        toggle(setup, Setup.Feature.ALERT, "Left open alert", "Chimes slowly outside when you walk away from an open door or trunk, until it is closed.");
         toggle(setup, Setup.Feature.CLIMATE, "Rear climate follows the back seats", "On when someone or something is on a back seat, off a minute after all are empty.");
     }
 
@@ -307,6 +307,10 @@ public class MainActivity extends AppCompatActivity {
                         : "Finds out whether the outside speaker still works once the car is locked. Needed for the chime when you lock.",
                 action("Start", true, () -> s.command(e -> e.armLockTest(android.os.SystemClock.elapsedRealtime()))),
                 heard(setup, Setup.Check.SOUND_LOCKED, true), heard(setup, Setup.Check.SOUND_LOCKED, false));
+        boolean unlocked = setup.unlockedReminder();
+        card("Still unlocked: " + (unlocked ? "on" : "off"), "Two chimes if the car is not locked a minute after everybody got out. "
+                        + "Not at home, and not while a back seat is taken." + (setup.hasHome() ? "" : "\nWaiting for home: save it under Sentry."),
+                action(unlocked ? "Turn off" : "Turn on", true, () -> setup.setUnlockedReminder(!unlocked)));
         String[] levels = {"soft", "medium", "loud"};
         card("Chime volume: " + levels[setup.chimeLevel() - 1], "Applies outside only.",
                 action("−", setup.chimeLevel() > 1, () -> setup.setChimeLevel(setup.chimeLevel() - 1)),

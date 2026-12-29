@@ -221,6 +221,16 @@ public final class Setup {
         store.put("home.radius", String.valueOf(Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, metres))));
     }
 
+    // ---------------------------------------------------------------- left open: still unlocked
+
+    public boolean unlockedReminder() {
+        return store.get("unlocked.off") == null;
+    }
+
+    public void setUnlockedReminder(boolean on) {
+        store.put("unlocked.off", on ? null : "1");
+    }
+
     // ---------------------------------------------------------------- outside volume
 
     /** 1 soft, 2 medium, 3 loud. */

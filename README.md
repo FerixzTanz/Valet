@@ -4,10 +4,11 @@ An app for the Zeekr 7X head unit that looks after four things:
 
 - **Drive presets.** Daily (Eco, regen High, steering Comfort) each time you get in. Highway (Eco, regen Low, steering Sport) with one tap, for one drive.
 - **Sentry away from home.** On when you shift to P, unless the car is home. If the position is unclear, it turns on.
-- **Left open alert.** Doors and trunk. If one is still open when you lock, the outside speaker chimes twice. Without
-  locking, it also chimes when your door has stood open for 15 seconds, another door for 20 or the trunk for 60, counted from the
-  last time any door, the trunk or a seat changed, so people still getting out do not set it off. As
-  you open your door to leave, a voice names what has been open for a while. No words outside.
+- **Left open alert.** Doors and trunk. When you walk away from one, the outside speaker chimes slowly until it is
+  closed, for one minute at most. It starts when your door has stood open for 8 seconds, another door for 20 or the
+  trunk for 60, counted from the last time any door, the trunk or a seat changed, so people still getting out do not set
+  it off; or soon after the car locks. Two chimes also tell you that the car is still unlocked a minute after everybody
+  got out, away from home. As you open your door to leave, a voice names what has been open for a while. No words outside.
 - **Rear climate follows the back seats.** On when any back seat is taken, off a minute after all are empty.
 
 Experimental, for one car (right-hand drive, software 2.3). Nothing here has been proven on that car until its setup

@@ -1,11 +1,11 @@
 package app.valet.core;
 
-/** The outside chime: two falling bell notes, twice. Made here so the peak level is known and never clips. */
+/** The outside chime: two falling bell notes. LeftOpen repeats it slowly. Made here so the peak level is known and never clips. */
 public final class Chime {
     public static final int RATE = 48_000;
-    private static final float[] NOTES = {1318.5f, 1046.5f, 1318.5f, 1046.5f};
-    private static final float[] STARTS = {0.2f, 0.5f, 1.2f, 1.5f};
-    private static final float LENGTH_S = 2.5f;
+    private static final float[] NOTES = {1318.5f, 1046.5f};
+    private static final float[] STARTS = {0.1f, 0.6f};
+    private static final float LENGTH_S = 1.9f;
 
     private Chime() {
     }

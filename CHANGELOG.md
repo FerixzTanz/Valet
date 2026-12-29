@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1-alpha
+
+- The chime outside is now slow and steady, every three seconds until the door is closed, for one minute at most.
+- Your own door counts as forgotten after 8 seconds instead of 15.
+- Two chimes if the car is still unlocked a minute after everybody got out. Needs home saved; not at home, not while a
+  back seat is taken, and it has its own switch on the Left open page.
+
 ## 0.3.0-alpha
 
 - Left open now covers the four doors and the trunk only. Windows, front trunk and charge port are no longer watched.
