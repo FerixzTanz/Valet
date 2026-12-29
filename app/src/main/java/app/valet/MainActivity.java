@@ -89,7 +89,6 @@ public class MainActivity extends AppCompatActivity {
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         setContentView(root);
-        ValetService.start(this);
     }
 
     @Override
@@ -101,6 +100,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Each time, not only the first: a service started in the background may not use location until the app was seen.
+        ValetService.start(this);
         ValetService s = ValetService.get();
         if (s != null) {
             s.locate();

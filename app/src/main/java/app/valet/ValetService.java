@@ -369,6 +369,8 @@ public class ValetService extends Service implements LocationListener, CarLink.L
             try {
                 locations.requestLocationUpdates(provider, 1_000, 0f, this, thread.getLooper());
                 locating = true;
+            } catch (SecurityException e) {
+                log("No position from " + provider + ": not allowed");
             } catch (RuntimeException e) {
                 log("No position from " + provider + ": " + e.getClass().getSimpleName());
             }
