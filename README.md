@@ -2,7 +2,7 @@
 
 An app for the Zeekr 7X head unit that looks after four things:
 
-- **Drive presets.** Daily (Eco, regen High) each time you get in. Highway (Eco, regen Low) with one tap, for one drive.
+- **Drive presets.** Daily (Eco, regen High, steering Comfort) each time you get in. Highway (Eco, regen Low, steering Sport) with one tap, for one drive.
 - **Sentry away from home.** On when you shift to P, unless the car is home. If the position is unclear, it turns on.
 - **Left open alert.** As you open your door, a voice names the open window, trunk, front trunk or charge port. Once you
   are out with the door closed, the outside speaker chimes. No words outside.
@@ -16,7 +16,7 @@ check has passed there.
 - **No internet permission**, so the app cannot send anything anywhere. Updates are installed by hand.
 - Location is the only sensitive permission. Home is stored on the head unit only, is never logged, and can be deleted.
 - No Zeekr account, no cloud.
-- Four car settings can be changed, each to a fixed list of values: drive mode, regen, sentry, rear climate
+- Five car settings can be changed, each to a fixed list of values: drive mode, regen, steering, sentry, rear climate
   (`core/Target.java`). `CarLink.write` refuses anything else.
 - Every change is read back. If the car does not follow after three tries, Valet says so.
 - Automatic changes to drive settings and sentry happen only in P. Switching while driving needs your tap, and waits
@@ -28,10 +28,10 @@ Park, open Valet and allow location. Every feature stays off until its check has
 
 1. **Drive presets.** Choose Eco, Comfort, regen Low and regen High in the car's menu, one at a time, tapping Record
    after each. Then run both tests and confirm what the car's menu shows.
-2. **Steering** (recording only). Comfort, Standard, Sport, Comfort again, tapping Record after each.
+2. **Steering.** Under Drive presets, run the test and confirm what the car's menu shows. Until then presets leave steering alone.
 3. **Sentry.** Park at home, tap *Save this place as home*, then run the test. There is no address to type.
 4. **Left open.** Open and close each window, the trunk, front trunk, charge port and your door once. Play both sounds.
-5. **Rear climate.** Press on a back seat until it reads Taken, let go, then run the test.
+5. **Rear climate.** Press on a back seat until it reads Taken, let go, then run the test and feel for air in the back.
 6. **Report.** Save or photograph it.
 
 Then switch the features on under **Today**. After a car software update, drive presets pause until step 1 is repeated.

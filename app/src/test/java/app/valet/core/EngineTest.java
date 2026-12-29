@@ -138,7 +138,7 @@ public class EngineTest {
         f.raw.put(Sig.THROTTLE, 12f);
         f.run(4);
         assertEquals(Collections.singletonList("REGEN=20020501@moving"), f.writes);
-        assertEquals(Collections.singletonList(Say.HIGHWAY), f.said);
+        assertTrue("success is not announced", f.said.isEmpty());
     }
 
     @Test
@@ -394,7 +394,7 @@ public class EngineTest {
     public void testsPutTheSettingBack() {
         Fake n = new Fake();
         n.run(1);
-        n.engine.testToggle(Target.SENTRY);
+        n.engine.testSentry();
         n.run(10);
         assertEquals(Arrays.asList("SENTRY=1@P", "SENTRY=0@P"), n.writes);
         assertTrue(n.setup.passed(Setup.Check.SENTRY_TEST));
@@ -408,5 +408,52 @@ public class EngineTest {
         n.raw.put(Sig.LOCK, 1);
         n.run(20);
         assertEquals(1, n.chimes);
+    }
+
+    @Test
+    public void steeringJoinsThePresetsOnlyAfterTheDriverConfirmed() {
+        f.run(1);
+        f.engine.testSteering();
+        f.run(5);
+        assertEquals(0x20070801, f.raw.get(Sig.STEERING_LEVEL));
+        assertNull(f.setup.steering());
+        f.engine.steeringSeen(true);
+        f.run(5);
+        assertEquals("put back", 0x20070802, f.raw.get(Sig.STEERING_LEVEL));
+        assertEquals(Target.STEERING_LEVEL, f.setup.steering());
+        f.engine.choose(Preset.HIGHWAY, true);
+        f.run(8);
+        assertEquals(0x20070801, f.raw.get(Sig.STEERING_LEVEL));
+        assertEquals(Preset.HIGHWAY, f.setup.current(f.engine.state));
+        f.engine.toggle();
+        f.run(8);
+        assertEquals(0x20070803, f.raw.get(Sig.STEERING_LEVEL));
+        assertEquals(Preset.DAILY, f.setup.current(f.engine.state));
+        assertNull("not after a car update", new Setup(f, "2.4").steering());
+    }
+
+    @Test
+    public void steeringFallsBackToTheOtherSetting() {
+        f.levelIgnored = true;
+        f.run(1);
+        f.engine.testSteering();
+        f.run(10);
+        f.engine.steeringSeen(true);
+        assertEquals(Target.STEERING_FEEL, f.setup.steering());
+    }
+
+    @Test
+    public void climateTestStaysOnLongEnoughToFeelAndNeedsTheDriversWord() {
+        Fake n = new Fake();
+        n.raw.put(Sig.IGNITION, Sig.IGNITION_ON);
+        n.run(1);
+        n.engine.testClimate(n.now);
+        n.run(25);
+        assertEquals(1, n.raw.get(Sig.REAR_CLIMATE));
+        assertFalse(n.setup.passed(Setup.Check.CLIMATE_BLOWS));
+        n.run(15);
+        assertEquals(0, n.raw.get(Sig.REAR_CLIMATE));
+        n.engine.climateFelt(true);
+        assertTrue(n.setup.passed(Setup.Check.CLIMATE_BLOWS));
     }
 }

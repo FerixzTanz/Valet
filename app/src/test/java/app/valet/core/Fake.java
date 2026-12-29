@@ -15,6 +15,8 @@ final class Fake implements CarPort, Out, Store {
     final List<String> log = new ArrayList<>();
     int chimes;
     boolean obeys = true;
+    /** The first steering setting echoes the number but changes nothing. */
+    boolean levelIgnored;
     long now = 1_000_000;
     Setup setup = new Setup(this, "2.3");
     Engine engine = new Engine(setup, this, this);
@@ -37,6 +39,8 @@ final class Fake implements CarPort, Out, Store {
         raw.put(Sig.LOCK, 0);
         raw.put(Sig.DRIVE_MODE, 0x22010102);
         raw.put(Sig.REGEN, 0x20020502);
+        raw.put(Sig.STEERING_LEVEL, 0x20070802);
+        raw.put(Sig.STEERING_FEEL, 0x22030902);
     }
 
     /** Everything recorded, tested and switched on. */
@@ -115,6 +119,12 @@ final class Fake implements CarPort, Out, Store {
         writes.add(target + "=" + Integer.toHexString(value) + "@" + (raw.get(Sig.GEAR).equals(Sig.GEAR_P) ? "P" : "moving"));
         if (obeys) {
             raw.put(target.sig, value);
+            // the car's two steering settings move together, numbered in opposite order
+            if (target == Target.STEERING_LEVEL && !levelIgnored) {
+                raw.put(Sig.STEERING_FEEL, 0x22030904 - (value - 0x20070800));
+            } else if (target == Target.STEERING_FEEL) {
+                raw.put(Sig.STEERING_LEVEL, 0x20070804 - (value - 0x22030900));
+            }
         }
         return true;
     }

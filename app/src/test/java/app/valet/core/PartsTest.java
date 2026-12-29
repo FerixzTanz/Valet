@@ -41,7 +41,7 @@ public class PartsTest {
         assertFalse(Target.SENTRY.allows(2));
         assertFalse(Target.REAR_CLIMATE.allows(2));
         assertTrue(Target.REGEN.allows(0));
-        assertEquals(4, Target.values().length);
+        assertEquals(6, Target.values().length);
     }
 
     @Test(expected = IllegalArgumentException.class)
@@ -67,19 +67,17 @@ public class PartsTest {
     }
 
     @Test
-    public void steeringIsTheSettingThatFollowedAllFourSteps() {
-        int[][] shots = {{1, 5, 0, 7}, {2, 5, 1, 8}, {3, 5, 0, 9}, {1, 5, 0, 9}};
+    public void theScanListsWhatMovedAndCameBack() {
+        int[][] shots = {{0, 5, 7}, {1, 5, 8}, {0, 5, 9}};
         List<Map<String, Integer>> list = new ArrayList<>();
         for (int[] s : shots) {
             Map<String, Integer> m = new HashMap<>();
-            m.put("steer", s[0]);
+            m.put("power", s[0]);
             m.put("still", s[1]);
-            m.put("blip", s[2]);
-            m.put("clock", s[3]);
+            m.put("clock", s[2]);
             list.add(m);
         }
-        assertEquals(Collections.singletonList("steer: 1, 2, 3"), SnapshotDiff.candidates(list, true));
-        assertEquals(1, SnapshotDiff.candidates(list, false).size());
+        assertEquals(Collections.singletonList("power: 0, 1"), SnapshotDiff.switched(list));
     }
 
     @Test

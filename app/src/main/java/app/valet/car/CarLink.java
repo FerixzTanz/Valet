@@ -265,7 +265,7 @@ public final class CarLink implements CarPort {
         }
     }
 
-    // ---------------------------------------------------------------- looking for the steering setting (read only)
+    // ---------------------------------------------------------------- looking for an unknown setting (read only)
 
     /** Every setting the car can report right now, by name. Reads only; takes a few seconds. */
     public Map<String, Integer> snapshot() {
@@ -277,10 +277,10 @@ public final class CarLink implements CarPort {
             scanIds = collectIds();
         }
         for (Map.Entry<Integer, String> e : scanIds.entrySet()) {
-            for (int zone : new int[] {0, ALL_ZONES}) {
+            for (int zone : new int[] {0, ALL_ZONES, Sig.REAR_CLIMATE.zone}) {
                 Object v = zone == 0 ? invoke(get, function, e.getKey()) : invoke(getZone, function, e.getKey(), zone);
                 if (v instanceof Number) {
-                    out.put(e.getValue() + " 0x" + Integer.toHexString(e.getKey()) + (zone == 0 ? "" : " all"),
+                    out.put(e.getValue() + " 0x" + Integer.toHexString(e.getKey()) + (zone == 0 ? "" : zone == ALL_ZONES ? " all" : " rear"),
                             ((Number) v).intValue());
                 }
             }

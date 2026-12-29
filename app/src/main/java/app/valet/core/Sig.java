@@ -28,6 +28,9 @@ public enum Sig {
     LOCK(Kind.FUNC, 0x20100900, 0),
     DRIVE_MODE(Kind.FUNC, 0x22010100, 0),
     REGEN(Kind.FUNC, 0x20020500, 0),
+    /** Two names for one choice on this car: they move together, with opposite numbering. */
+    STEERING_LEVEL(Kind.FUNC, 0x20070800, 0),
+    STEERING_FEEL(Kind.FUNC, 0x22030900, 0),
     SENTRY(Kind.FUNC, 0x20240100, 0),
     /** The function number is looked up by name on the car (IHvac.HVAC_FUNC_POWER), so the id here is 0. */
     REAR_CLIMATE(Kind.ZONE, 0, 0x80);
@@ -96,6 +99,10 @@ public enum Sig {
                 break;
             case REGEN:
                 ok = v == 0 || ((v & 0xFFFFFF00) == 0x20020500 && v != 0x20020500);
+                break;
+            case STEERING_LEVEL:
+            case STEERING_FEEL:
+                ok = v > id && v <= id + 3;
                 break;
             case SENTRY:
                 ok = v >= 0 && v <= 4;

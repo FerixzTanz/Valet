@@ -76,8 +76,8 @@ public class ValetService extends Service implements LocationListener, CarLink.L
 
     private final Deque<String> log = new ArrayDeque<>();
     private final List<Map<String, Integer>> shots = new ArrayList<>();
-    private volatile String steering = "Not recorded";
-    private volatile int steeringShots;
+    private volatile String scan = "Not recorded";
+    private volatile int scanShots;
     private volatile View view = new View(new CarState(), null, false, false);
     private final CarLink car = CarLink.get();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -277,45 +277,45 @@ public class ValetService extends Service implements LocationListener, CarLink.L
         sounds.speak(java.util.Collections.singletonList(Say.SOUND_TEST));
     }
 
-    public int steeringShots() {
-        return steeringShots;
+    public int scanShots() {
+        return scanShots;
     }
 
-    public String steering() {
-        return steering;
+    public String scan() {
+        return scan;
     }
 
-    /** Notes every readable setting; after the fourth time, works out which one was the steering. */
-    public void recordSteering(Runnable done) {
+    /** Notes every readable setting with the rear climate off, on and off; then lists what moved. Reads only. */
+    public void recordClimate(Runnable done) {
         command(e -> {
             if (shots.size() >= SnapshotDiff.SHOTS) {
                 shots.clear();
             }
             shots.add(car.snapshot());
-            steeringShots = shots.size();
-            steering = "Recorded " + shots.size() + " of " + SnapshotDiff.SHOTS + ", " + shots.get(shots.size() - 1).size()
-                    + " settings read";
+            scanShots = shots.size();
+            scan = "Recorded " + shots.size() + " of " + SnapshotDiff.SHOTS;
             if (shots.size() == SnapshotDiff.SHOTS) {
-                List<String> likely = SnapshotDiff.candidates(shots, true);
-                List<String> maybe = SnapshotDiff.candidates(shots, false);
-                StringBuilder s = new StringBuilder("Settings read: " + shots.get(0).size() + "\nLikely: " + likely.size());
-                append(s, likely);
-                s.append("\nPossible: ").append(maybe.size());
-                append(s, maybe);
-                steering = s.toString();
+                List<String> moved = SnapshotDiff.switched(shots);
+                StringBuilder s = new StringBuilder("Settings read: " + shots.get(0).size() + "\nMoved: " + moved.size());
+                append(s, moved);
+                scan = s.toString();
             }
             main.post(done);
         });
     }
 
+    public boolean steeringAsked() {
+        return engine.steeringAsked();
+    }
+
     private static void append(StringBuilder s, List<String> lines) {
-        for (String line : lines.subList(0, Math.min(30, lines.size()))) {
+        for (String line : lines.subList(0, Math.min(60, lines.size()))) {
             s.append("\n  ").append(line);
         }
     }
 
     public String report() {
-        return Report.build(this, setup, view, car, sounds.hasOutside(), hasLocationPermission(), steering, logLines());
+        return Report.build(this, setup, view, car, sounds.hasOutside(), hasLocationPermission(), scan, logLines());
     }
 
     public List<String> logLines() {

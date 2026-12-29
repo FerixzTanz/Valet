@@ -6,32 +6,21 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Finds an unknown setting. The driver sets option 1, 2, 3 and 1 again, and everything readable is noted each time.
- * The setting is the one that differed each time and came back with option 1.
+ * Finds an unknown setting: everything readable is noted with it off, on and off again.
  */
 public final class SnapshotDiff {
-    public static final int SHOTS = 4;
+    public static final int SHOTS = 3;
 
     private SnapshotDiff() {
     }
 
-    public static List<String> candidates(List<Map<String, Integer>> shots, boolean strict) {
+    /** Off, on, off again: what moved when it was switched on and came back. */
+    public static List<String> switched(List<Map<String, Integer>> shots) {
         List<String> found = new ArrayList<>();
-        if (shots.size() < SHOTS) {
-            return found;
-        }
         for (Map.Entry<String, Integer> e : shots.get(0).entrySet()) {
-            Integer a = e.getValue();
-            Integer b = shots.get(1).get(e.getKey());
-            Integer c = shots.get(2).get(e.getKey());
-            Integer d = shots.get(3).get(e.getKey());
-            if (a == null || b == null || c == null || !Objects.equals(a, d)) {
-                continue;
-            }
-            boolean allDiffer = !a.equals(b) && !b.equals(c) && !a.equals(c);
-            boolean someDiffer = !a.equals(b) || !a.equals(c);
-            if (strict ? allDiffer : someDiffer && !allDiffer) {
-                found.add(e.getKey() + ": " + WriteJob.hex(a) + ", " + WriteJob.hex(b) + ", " + WriteJob.hex(c));
+            Integer on = shots.get(1).get(e.getKey());
+            if (on != null && !on.equals(e.getValue()) && Objects.equals(e.getValue(), shots.get(2).get(e.getKey()))) {
+                found.add(e.getKey() + ": " + WriteJob.hex(e.getValue()) + ", " + WriteJob.hex(on));
             }
         }
         return found;

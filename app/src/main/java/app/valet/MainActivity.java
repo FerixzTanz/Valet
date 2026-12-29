@@ -30,10 +30,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
+import app.valet.core.Engine;
 import app.valet.core.OpenItem;
 import app.valet.core.Preset;
 import app.valet.core.Setup;
-import app.valet.core.Target;
 
 /** The whole interface: a list of sections on the left, one page on the right. */
 public class MainActivity extends AppCompatActivity {
@@ -205,7 +205,8 @@ public class MainActivity extends AppCompatActivity {
         if (setup.ready(Setup.Feature.PRESETS)) {
             boolean can = !v.busy && (v.state.parked() || setup.active(Setup.Feature.SWITCH));
             card("Now: " + (v.busy ? "changing…" : v.preset == Preset.DAILY ? "Daily" : v.preset == Preset.HIGHWAY ? "Highway" : "neither preset"),
-                    "Daily is Eco with regen High. Highway is Eco with regen Low.",
+                    "Daily is Eco with regen High. Highway is Eco with regen Low."
+                            + (setup.steering() == null ? "" : " Steering: Comfort for Daily, Sport for Highway."),
                     action("Daily", can, () -> s.command(e -> e.choose(Preset.DAILY, false))),
                     action("Highway", can, () -> s.command(e -> e.choose(Preset.HIGHWAY, false))));
         }
@@ -239,17 +240,16 @@ public class MainActivity extends AppCompatActivity {
         boolean ready = setup.codesReady() && parked && !s.view().busy;
         presetTest(s, Preset.HIGHWAY, Setup.Check.PRESET_HIGHWAY, "Low", ready);
         presetTest(s, Preset.DAILY, Setup.Check.PRESET_DAILY, "High", ready);
-        card("Steering, recording only", "Valet does not change the steering yet. Set it to Comfort, Standard, Sport and Comfort "
-                        + "again in the car's menu, tapping Record after each. Then send the report.\n" + s.steering(),
-                action("Record " + nextSteering(s.steeringShots()), parked, () -> s.recordSteering(() -> render(true))));
+        String steering = s.result(Setup.Check.STEERING_TEST);
+        card("Steering", steering != null ? steering : setup.steering() != null ? "Passed"
+                        : "Adds steering to the presets: Comfort for Daily, Sport for Highway. The test changes it, asks you, and puts it back.",
+                action("Test", parked && !s.view().busy, () -> s.command(Engine::testSteering)),
+                action("Yes, it does", s.steeringAsked(), () -> s.command(e -> e.steeringSeen(true))),
+                action("No", s.steeringAsked(), () -> s.command(e -> e.steeringSeen(false))));
         card("Start over", "Forgets the recorded drive options.", action("Clear", true, () -> {
             setup.clearCodes();
             render(true);
         }));
-    }
-
-    private static String nextSteering(int shots) {
-        return shots == 1 ? "Standard" : shots == 2 ? "Sport" : shots == 3 ? "Comfort again" : "Comfort";
     }
 
     private void presetTest(ValetService s, Preset p, Setup.Check check, String regen, boolean ready) {
@@ -281,13 +281,10 @@ public class MainActivity extends AppCompatActivity {
         card("Home is within " + setup.radius() + " m", "Make it wider if sentry turns on at home.",
                 action("− 50", setup.radius() > Setup.MIN_RADIUS, () -> setup.setRadius(setup.radius() - 50)),
                 action("+ 50", setup.radius() < Setup.MAX_RADIUS, () -> setup.setRadius(setup.radius() + 50)));
-        toggleTest(s, Target.SENTRY, Setup.Check.SENTRY_TEST, "Test sentry");
-    }
-
-    private void toggleTest(ValetService s, Target t, Setup.Check check, String title) {
-        String result = s.result(check);
-        card(title, result != null ? result : s.setup().passed(check) ? "Passed" : "Switches it and puts it back as it was. In P only.",
-                action("Test", s.view().state.parked() && !s.view().busy, () -> s.command(e -> e.testToggle(t))));
+        String result = s.result(Setup.Check.SENTRY_TEST);
+        card("Test sentry", result != null ? result : setup.passed(Setup.Check.SENTRY_TEST) ? "Passed"
+                        : "Switches it and puts it back as it was. In P only.",
+                action("Test", s.view().state.parked() && !s.view().busy, () -> s.command(Engine::testSentry)));
     }
 
     private void alert(ValetService s) {
@@ -327,7 +324,18 @@ public class MainActivity extends AppCompatActivity {
         Boolean taken = s.view().state.rearOccupied();
         card("Back seats", (taken == null ? "No reading" : taken ? "Taken" : "Empty") + proof(setup, Setup.REAR)
                 + "\nPress firmly on a back seat, or put your bag or child seat there, to see whether the car notices.");
-        toggleTest(s, Target.REAR_CLIMATE, Setup.Check.CLIMATE_TEST, "Test rear climate");
+        String result = s.result(Setup.Check.CLIMATE_BLOWS);
+        boolean parked = s.view().state.parked();
+        boolean asked = result != null && result.startsWith("On for");
+        card("Test rear climate", result != null ? result : setup.passed(Setup.Check.CLIMATE_BLOWS) ? "Passed"
+                        : "Switches it on for 30 seconds so that you can feel for air in the back.",
+                action("Test", parked && !s.view().busy && !asked, () -> s.command(e -> e.testClimate(android.os.SystemClock.elapsedRealtime()))),
+                action("Air is blowing", asked, () -> s.command(e -> e.climateFelt(true))),
+                action("Nothing", asked, () -> s.command(e -> e.climateFelt(false))));
+        String[] next = {"off", "on", "off again"};
+        card("If nothing blows", "Set the rear climate in the car's own menu to off, on, then off again, tapping Record after each. "
+                        + "Valet lists what moved, for the report.\n" + s.scan(),
+                action("Record " + next[s.scanShots() % 3], parked, () -> s.recordClimate(() -> render(true))));
     }
 
     private static String proof(Setup setup, String what) {

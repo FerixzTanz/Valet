@@ -21,7 +21,9 @@ public final class Setup {
     }
 
     public enum Check {
-        PRESET_DAILY, PRESET_HIGHWAY, SENTRY_TEST, CLIMATE_TEST, SOUND_INSIDE, SOUND_OUTSIDE, SOUND_LOCKED
+        PRESET_DAILY, PRESET_HIGHWAY, STEERING_TEST, SENTRY_TEST,
+        /** The driver felt air in the back. The car's own answer was not enough: it only repeats the request. */
+        CLIMATE_BLOWS, SOUND_INSIDE, SOUND_OUTSIDE, SOUND_LOCKED
     }
 
     public static final int DEFAULT_RADIUS = 300;
@@ -123,9 +125,24 @@ public final class Setup {
         if (!codesReady()) {
             return null;
         }
-        return new WriteJob(name, gate, maxWaitMs)
+        WriteJob job = new WriteJob(name, gate, maxWaitMs)
                 .step(Target.DRIVE_MODE, code(Code.ECO))
                 .step(Target.REGEN, regenFor(p));
+        Target steering = steering();
+        return steering == null ? job : job.step(steering, steering.steering(p == Preset.HIGHWAY));
+    }
+
+    /** Which of the two steering settings worked on this car, or null until the test has passed on this software. */
+    public Target steering() {
+        String via = store.get("steering.via");
+        return via != null && passed(Check.STEERING_TEST) && carVersion.equals(store.get("steering.version"))
+                ? Target.valueOf(via) : null;
+    }
+
+    public void steeringWorks(Target via) {
+        store.put("steering.via", via.name());
+        store.put("steering.version", carVersion);
+        pass(Check.STEERING_TEST, true);
     }
 
     /** Which preset the car is in now, or null for anything else. */
@@ -133,8 +150,10 @@ public final class Setup {
         if (!codesReady() || !Objects.equals(s.i(Sig.DRIVE_MODE), code(Code.ECO))) {
             return null;
         }
+        Target steering = steering();
         for (Preset p : Preset.values()) {
-            if (Objects.equals(s.i(Sig.REGEN), regenFor(p))) {
+            if (Objects.equals(s.i(Sig.REGEN), regenFor(p)) && (steering == null
+                    || Objects.equals(s.i(steering.sig), steering.steering(p == Preset.HIGHWAY)))) {
                 return p;
             }
         }
@@ -237,7 +256,7 @@ public final class Setup {
             case ALERT:
                 return proven(DOOR) && anyItemProven() && passed(Check.SOUND_INSIDE) && passed(Check.SOUND_OUTSIDE);
             default:
-                return proven(REAR) && passed(Check.CLIMATE_TEST);
+                return proven(REAR) && passed(Check.CLIMATE_BLOWS);
         }
     }
 

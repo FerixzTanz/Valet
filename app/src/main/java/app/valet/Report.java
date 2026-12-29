@@ -15,7 +15,7 @@ final class Report {
     }
 
     static String build(Context context, Setup setup, ValetService.View view, CarLink car, boolean outside,
-            boolean permission, String steering, List<String> log) {
+            boolean permission, String scan, List<String> log) {
         StringBuilder s = new StringBuilder();
         s.append("Valet ").append(BuildConfig.VERSION_NAME).append('\n');
         s.append("Car software: ").append(setup.carVersion()).append(setup.versionChanged() ? " (changed since setup)" : "").append('\n');
@@ -28,7 +28,7 @@ final class Report {
         for (Setup.Code c : Setup.Code.values()) {
             s.append("  ").append(Setup.label(c)).append(": ").append(hex(setup.code(c))).append('\n');
         }
-        s.append("\nSteering\n  ").append(steering.replace("\n", "\n  ")).append("\n\nChecks\n");
+        s.append("  Steering through: ").append(setup.steering()).append("\n\nRear climate recording\n  ").append(scan.replace("\n", "\n  ")).append("\n\nChecks\n");
         for (Setup.Check c : Setup.Check.values()) {
             s.append("  ").append(c).append(": ").append(setup.passed(c) ? "passed" : "not passed").append('\n');
         }

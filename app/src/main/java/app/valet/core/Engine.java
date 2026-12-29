@@ -21,6 +21,7 @@ public final class Engine {
     static final long CALM_WAIT_MS = 15_000;
     static final long PARKED_WAIT_MS = 20_000;
     static final long CLIMATE_READY_MS = 5 * 60_000;
+    static final long CLIMATE_TEST_MS = 30_000;
     static final long LOCK_TEST_MS = 10 * 60_000;
 
     private static final class Queued {
@@ -54,6 +55,8 @@ public final class Engine {
     private Boolean climateWanted;
     private long climateSince;
     private long climateDue;
+    private long climateOffAt = -1;
+    private long lastTick;
     private long lockTestUntil = -1;
     private long lockChimeAt = -1;
     private Boolean locked;
@@ -68,6 +71,7 @@ public final class Engine {
     // ---------------------------------------------------------------- the clock
 
     public void tick(long now) {
+        lastTick = now;
         learn();
         track.move(state, now);
         visit(now);
@@ -75,6 +79,7 @@ public final class Engine {
         rearClimate(now);
         leftOpen.tick(state, now, setup.active(Setup.Feature.ALERT));
         lockTest(now);
+        endClimateTest(now);
         run(now);
     }
 
@@ -153,7 +158,7 @@ public final class Engine {
 
     // ---------------------------------------------------------------- the driver's choice
 
-    /** The floating button, or a preset button in the app. */
+    /** The floating button, or a preset button in the app. Speaks only when it did not work. */
     public void choose(Preset p, boolean speak) {
         if (!setup.ready(Setup.Feature.PRESETS) || busy()) {
             return;
@@ -162,12 +167,11 @@ public final class Engine {
         Gate gate = setup.active(Setup.Feature.SWITCH) ? Gate.CALM : Gate.PARKED;
         presetChosen = true;
         enqueue(setup.job(p, p + " chosen", gate, CALM_WAIT_MS), status -> {
-            if (!speak) {
+            if (!speak || status == WriteJob.Status.DONE) {
                 return;
             }
             boolean daily = p == Preset.DAILY;
-            out.speak(Collections.singletonList(status == WriteJob.Status.DONE ? (daily ? Say.DAILY : Say.HIGHWAY)
-                    : status == WriteJob.Status.BLOCKED ? Say.NOT_CALM
+            out.speak(Collections.singletonList(status == WriteJob.Status.BLOCKED ? Say.NOT_CALM
                     : daily ? Say.DAILY_FAILED : Say.HIGHWAY_FAILED));
         });
     }
@@ -264,9 +268,118 @@ public final class Engine {
         test(check, job, false);
     }
 
-    /** Switches to the other state and back, so the test leaves the car as it was. */
-    public void testToggle(Target target) {
-        Setup.Check check = target == Target.SENTRY ? Setup.Check.SENTRY_TEST : Setup.Check.CLIMATE_TEST;
+    // ---- steering: which of the two settings works, judged by the car's menu
+
+    private Target steeringVia;
+    private Integer steeringWas;
+    private boolean steeringSport;
+
+    /** Sets the other end of the range, so there is something to see. */
+    public void testSteering() {
+        if (busy()) {
+            return;
+        }
+        state.refresh(car, Sig.STEERING_LEVEL, Sig.STEERING_FEEL);
+        Integer level = state.i(Sig.STEERING_LEVEL);
+        steeringSport = level == null || level != Target.STEERING_LEVEL.steering(true);
+        trySteering(Target.STEERING_LEVEL, Target.STEERING_FEEL);
+    }
+
+    private void trySteering(Target via, Target next) {
+        Setup.Check check = Setup.Check.STEERING_TEST;
+        state.refresh(car, via.sig);
+        steeringVia = null;
+        steeringWas = state.i(via.sig);
+        results.put(check, "Testing…");
+        enqueue(new WriteJob("Test " + via, Gate.PARKED, PARKED_WAIT_MS).step(via, via.steering(steeringSport)), status -> {
+            Target twin = via == Target.STEERING_LEVEL ? Target.STEERING_FEEL : Target.STEERING_LEVEL;
+            state.refresh(car, twin.sig);
+            boolean both = twin.matches(state.i(twin.sig), twin.steering(steeringSport));
+            if (status == WriteJob.Status.DONE && (both || next == null)) {
+                steeringVia = via;
+                results.put(check, "Does the car's menu show " + (steeringSport ? "Sport" : "Comfort") + " steering?");
+            } else if (status != WriteJob.Status.BLOCKED && next != null) {
+                trySteering(next, null);
+            } else {
+                results.put(check, status == WriteJob.Status.BLOCKED ? "Not run: the car must be in P."
+                        : "The car did not follow.");
+            }
+        });
+    }
+
+    public boolean steeringAsked() {
+        return steeringVia != null;
+    }
+
+    /** The driver's answer; the steering then goes back to what it was. */
+    public void steeringSeen(boolean yes) {
+        Target via = steeringVia;
+        if (via == null) {
+            return;
+        }
+        steeringVia = null;
+        if (yes) {
+            setup.steeringWorks(via);
+            results.put(Setup.Check.STEERING_TEST, "Passed");
+        } else {
+            setup.pass(Setup.Check.STEERING_TEST, false);
+            results.put(Setup.Check.STEERING_TEST, "Not working. Please send the report.");
+        }
+        out.log("Steering via " + via + ": menu " + (yes ? "agreed" : "did not agree"));
+        if (steeringWas != null) {
+            enqueue(new WriteJob("Steering put back", Gate.PARKED, PARKED_WAIT_MS).step(via, steeringWas), status -> { });
+        }
+    }
+
+    // ---- rear climate: long enough to feel
+
+    /** Leaves the rear climate on until the driver has answered, or for half a minute. */
+    public void testClimate(long now) {
+        Setup.Check check = Setup.Check.CLIMATE_BLOWS;
+        if (busy()) {
+            return;
+        }
+        state.refresh(car, Sig.REAR_CLIMATE);
+        Integer on = state.i(Sig.REAR_CLIMATE);
+        if (on == null) {
+            results.put(check, "The car did not answer. Try again with the car on.");
+            return;
+        }
+        if (on == 1 && climateOffAt < 0) {
+            results.put(check, "The car says it is already on. Turn it off in the car's own menu, then test again.");
+            return;
+        }
+        results.put(check, "Switching on…");
+        enqueue(new WriteJob("Test rear climate on", Gate.PARKED, PARKED_WAIT_MS).step(Target.REAR_CLIMATE, 1), status -> {
+            if (status == WriteJob.Status.DONE) {
+                climateOffAt = lastTick + CLIMATE_TEST_MS;
+                results.put(check, "On for 30 seconds. Is air coming out in the back, and does the car's climate page show it on?");
+            } else {
+                results.put(check, status == WriteJob.Status.BLOCKED ? "Not run: the car must be in P." : "The car did not follow.");
+            }
+        });
+    }
+
+    public void climateFelt(boolean yes) {
+        setup.pass(Setup.Check.CLIMATE_BLOWS, yes);
+        results.put(Setup.Check.CLIMATE_BLOWS, yes ? "Passed" : "Not working. Do the recording below, then send the report.");
+        out.log("Rear climate test: " + (yes ? "air felt" : "no air"));
+        if (climateOffAt >= 0) {
+            climateOffAt = lastTick;
+        }
+    }
+
+    private void endClimateTest(long now) {
+        if (climateOffAt >= 0 && now >= climateOffAt && !busy()) {
+            climateOffAt = -1;
+            enqueue(new WriteJob("Test rear climate off", Gate.CAR_ON, PARKED_WAIT_MS).step(Target.REAR_CLIMATE, 0), status -> { });
+        }
+    }
+
+    /** Switches sentry to the other state and back, so the test leaves the car as it was. */
+    public void testSentry() {
+        Target target = Target.SENTRY;
+        Setup.Check check = Setup.Check.SENTRY_TEST;
         if (busy()) {
             return;
         }
