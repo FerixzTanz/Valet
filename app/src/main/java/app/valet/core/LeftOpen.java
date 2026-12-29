@@ -6,7 +6,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 /**
  * A door or the trunk forgotten by a driver who is leaving. Locking is a sure sign of leaving, so it is checked soon
@@ -19,7 +18,7 @@ final class LeftOpen {
     static final long SPEAK_AFTER_MS = 20_000;
     static final long SPEAK_AGAIN_MS = 30_000;
     /** The slow chime: this often, until it is closed, or for this long at most. */
-    static final long APART_MS = 3_000;
+    static final long APART_MS = 2_000;
     static final long RING_MS = 60_000;
     /** All closed, everybody out, and still not locked. */
     static final long UNLOCKED_MS = 60_000;
@@ -33,7 +32,6 @@ final class LeftOpen {
 
     private final Setup setup;
     private final Out out;
-    private final BooleanSupplier notHome;
 
     private final Map<OpenItem, Boolean> last = new EnumMap<>(OpenItem.class);
     private final Map<OpenItem, Long> openedAt = new EnumMap<>(OpenItem.class);
@@ -55,8 +53,7 @@ final class LeftOpen {
     private boolean wasLocked;
     private int unlockedChimes;
 
-    LeftOpen(Setup setup, Out out, BooleanSupplier notHome) {
-        this.notHome = notHome;
+    LeftOpen(Setup setup, Out out) {
         this.setup = setup;
         this.out = out;
     }
@@ -199,7 +196,7 @@ final class LeftOpen {
     /** Forgotten to lock, or a door that did not latch while the car believes it is closed. */
     private void stillUnlocked(CarState s, long now) {
         if (wasLocked || unlockedChimes >= UNLOCKED_CHIMES || !setup.unlockedReminder() || !open(s).isEmpty()
-                || !Boolean.FALSE.equals(locked) || !Boolean.FALSE.equals(s.rearOccupied()) || !notHome.getAsBoolean()) {
+                || !Boolean.FALSE.equals(locked) || !Boolean.FALSE.equals(s.rearOccupied())) {
             return;
         }
         awake(now);

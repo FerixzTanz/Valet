@@ -65,8 +65,7 @@ public final class Engine {
         this.setup = setup;
         this.car = car;
         this.out = out;
-        this.leftOpen = new LeftOpen(setup, out,
-                () -> setup.hasHome() && setup.place(track) != PositionTrack.Place.HOME);
+        this.leftOpen = new LeftOpen(setup, out);
     }
 
     // ---------------------------------------------------------------- the clock

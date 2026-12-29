@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2-alpha
+
+- A softer, lower chime, every two seconds instead of three.
+- The still unlocked reminder works everywhere, home included, and no longer needs home saved.
+
 ## 0.3.1-alpha
 
 - The chime outside is now slow and steady, every three seconds until the door is closed, for one minute at most.

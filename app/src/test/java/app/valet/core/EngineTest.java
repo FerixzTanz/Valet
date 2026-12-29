@@ -299,9 +299,9 @@ public class EngineTest {
         f.run(3);
         assertEquals(1, f.chimes);
         f.run(9);
-        assertEquals("slow and steady", 4, f.chimes);
+        assertEquals("slow and steady", 6, f.chimes);
         f.run(300);
-        assertEquals("not for ever", 20, f.chimes);
+        assertEquals("not for ever", 30, f.chimes);
     }
 
     @Test
@@ -313,10 +313,10 @@ public class EngineTest {
         f.run(0.6);
         f.raw.put(Sig.LOCK, 0);
         f.run(4);
-        assertEquals(1, f.chimes);
+        assertEquals(2, f.chimes);
         f.raw.put(Sig.PASSENGER_DOOR, 0);
         f.run(100);
-        assertEquals("stops when closed", 1, f.chimes);
+        assertEquals("stops when closed", 2, f.chimes);
     }
 
     @Test
@@ -353,7 +353,7 @@ public class EngineTest {
         f.run(42);
         assertEquals("forgotten", 1, f.chimes);
         f.run(300);
-        assertEquals("not again", 20, f.chimes);
+        assertEquals("not again", 30, f.chimes);
     }
 
     @Test
@@ -408,7 +408,8 @@ public class EngineTest {
     }
 
     @Test
-    public void stillUnlockedAMinuteAfterEverybodyLeft() {
+    public void stillUnlockedAMinuteAfterEverybodyLeftEvenAtHome() {
+        f.engine.track.fix(1.3, 103.8, 5f, false);
         parkedInTheSeat();
         getOut();
         f.run(55);
@@ -419,20 +420,16 @@ public class EngineTest {
 
     @Test
     public void noUnlockedReminderWhenItHasNoPlace() {
-        for (int why = 0; why < 5; why++) {
+        for (int why = 1; why < 4; why++) {
             f = new Fake().ready();
             parkedInTheSeat();
-            if (why == 0) {
-                f.setup.forgetHome();
-            } else if (why == 1) {
+            if (why == 1) {
                 f.setup.setUnlockedReminder(false);
             } else if (why == 2) {
                 f.rear(1, 2, 1);
-            } else if (why == 3) {
-                f.engine.track.fix(1.3, 103.8, 5f, false);
             }
             getOut();
-            if (why == 4) {
+            if (why == 3) {
                 f.raw.put(Sig.LOCK, 1);
                 f.run(2);
                 f.raw.put(Sig.LOCK, 0);

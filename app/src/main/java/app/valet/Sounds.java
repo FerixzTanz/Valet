@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import app.valet.core.Chime;
@@ -35,6 +36,7 @@ final class Sounds {
     private final AudioManager audio;
     private final Consumer<String> log;
     private final ExecutorService thread = Executors.newSingleThreadExecutor(r -> new Thread(r, "valet-sound"));
+    private final AtomicBoolean chiming = new AtomicBoolean();
 
     Sounds(Context context, Consumer<String> log) {
         this.context = context;
@@ -49,7 +51,7 @@ final class Sounds {
             audio.requestAudioFocus(focus);
             try {
                 for (Say line : lines) {
-                    play(Wav.parse(clip(line)), find(INSIDE));
+                    play(Wav.parse(clip(line)), find(INSIDE), 500);
                 }
             } catch (IOException | RuntimeException e) {
                 log.accept("Voice failed: " + e.getMessage());
@@ -59,17 +61,23 @@ final class Sounds {
         });
     }
 
+    /** Skipped while the one before still plays, so that chimes never queue up and outlast the open door. */
     void chimeOutside(int level) {
+        if (!chiming.compareAndSet(false, true)) {
+            return;
+        }
         thread.execute(() -> {
-            AudioDeviceInfo outside = find(OUTSIDE);
-            if (outside == null) {
-                log.accept("Chime failed: no outside speaker found");
-                return;
-            }
             try {
-                play(Chime.samples(level), outside);
+                AudioDeviceInfo outside = find(OUTSIDE);
+                if (outside == null) {
+                    log.accept("Chime failed: no outside speaker found");
+                    return;
+                }
+                play(Chime.samples(level), outside, 250);
             } catch (RuntimeException e) {
                 log.accept("Chime failed: " + e.getMessage());
+            } finally {
+                chiming.set(false);
             }
         });
     }
@@ -96,7 +104,7 @@ final class Sounds {
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
     }
 
-    private static void play(float[] mono, AudioDeviceInfo device) {
+    private static void play(float[] mono, AudioDeviceInfo device, long tailMs) {
         float[] stereo = new float[mono.length * 2];
         for (int i = 0; i < mono.length; i++) {
             stereo[2 * i] = mono[i];
@@ -121,7 +129,7 @@ final class Sounds {
             }
             track.stop();
             // stop() plays out what is buffered; releasing at once would cut the last word
-            Thread.sleep(500);
+            Thread.sleep(tailMs);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {

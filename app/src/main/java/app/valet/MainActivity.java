@@ -309,7 +309,7 @@ public class MainActivity extends AppCompatActivity {
                 heard(setup, Setup.Check.SOUND_LOCKED, true), heard(setup, Setup.Check.SOUND_LOCKED, false));
         boolean unlocked = setup.unlockedReminder();
         card("Still unlocked: " + (unlocked ? "on" : "off"), "Two chimes if the car is not locked a minute after everybody got out. "
-                        + "Not at home, and not while a back seat is taken." + (setup.hasHome() ? "" : "\nWaiting for home: save it under Sentry."),
+                        + "Not while a back seat is taken.",
                 action(unlocked ? "Turn off" : "Turn on", true, () -> setup.setUnlockedReminder(!unlocked)));
         String[] levels = {"soft", "medium", "loud"};
         card("Chime volume: " + levels[setup.chimeLevel() - 1], "Applies outside only.",
