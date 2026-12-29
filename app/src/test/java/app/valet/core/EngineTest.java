@@ -288,54 +288,35 @@ public class EngineTest {
     }
 
     @Test
-    public void lockingWithADoorOpenChimesSlowly() {
+    public void chimesSlowlyForAMinuteAtMost() {
         parkedInTheSeat();
         f.raw.put(Sig.REAR_LEFT_DOOR, 1);
         getOut();
         assertTrue("somebody getting out is not worth a word", f.said.isEmpty());
-        f.run(10);
-        assertEquals(0, f.chimes);
-        f.raw.put(Sig.LOCK, 1);
-        f.run(3);
-        assertEquals(1, f.chimes);
-        f.run(9);
-        assertEquals("slow and steady", 6, f.chimes);
+        f.run(29);
+        assertEquals("slow and steady", 5, f.chimes);
         f.run(300);
         assertEquals("not for ever", 30, f.chimes);
     }
 
     @Test
-    public void aLockTheCarTakesBackStillChimes() {
+    public void fetchingSomethingLongAfterLeavingIsNotLeaving() {
         parkedInTheSeat();
-        f.raw.put(Sig.PASSENGER_DOOR, 1);
         getOut();
-        f.raw.put(Sig.LOCK, 1);
-        f.run(0.6);
-        f.raw.put(Sig.LOCK, 0);
-        f.run(4);
-        assertEquals(2, f.chimes);
-        f.raw.put(Sig.PASSENGER_DOOR, 0);
-        f.run(100);
-        assertEquals("stops when closed", 2, f.chimes);
+        f.run(310);
+        f.raw.put(Sig.TRUNK, 1);
+        f.run(300);
+        assertEquals(0, f.chimes);
     }
 
     @Test
-    public void aTrunkStillClosingWhenLockedIsFine() {
+    public void aPassengerWhoGetsOutLaterStillCounts() {
         parkedInTheSeat();
-        f.raw.put(Sig.TRUNK, 1);
         getOut();
-        f.raw.put(Sig.LOCK, 1);
-        f.run(8);
-        f.raw.put(Sig.TRUNK, 0);
-        f.run(60);
-        assertEquals(0, f.chimes);
-        f.raw.put(Sig.LOCK, 0);
-        f.raw.put(Sig.TRUNK, 1);
-        f.run(300);
-        assertEquals("fetching something later is not leaving", 0, f.chimes);
-        f.raw.put(Sig.LOCK, 1);
-        f.run(12);
-        assertEquals("but locking always checks", 1, f.chimes);
+        f.run(120);
+        f.raw.put(Sig.PASSENGER_DOOR, 1);
+        f.run(22);
+        assertTrue(f.chimes > 0);
     }
 
     @Test
@@ -387,14 +368,13 @@ public class EngineTest {
         f.run(15);
         f.raw.put(Sig.REAR_LEFT_DOOR, 0);
         f.run(5);
-        f.raw.put(Sig.LOCK, 1);
         f.run(120);
         assertTrue(f.said.isEmpty());
         assertEquals(0, f.chimes);
     }
 
     @Test
-    public void aDoorThatDidNotLatchIsCaughtWithoutLocking() {
+    public void aDoorThatDidNotLatchIsCaught() {
         parkedInTheSeat();
         f.raw.put(Sig.REAR_LEFT_DOOR, 1);
         getOut();
@@ -405,38 +385,6 @@ public class EngineTest {
         f.raw.put(Sig.REAR_LEFT_DOOR, 0);
         f.run(60);
         assertEquals("closed after the first", 1, f.chimes);
-    }
-
-    @Test
-    public void stillUnlockedAMinuteAfterEverybodyLeftEvenAtHome() {
-        f.engine.track.fix(1.3, 103.8, 5f, false);
-        parkedInTheSeat();
-        getOut();
-        f.run(55);
-        assertEquals(0, f.chimes);
-        f.run(300);
-        assertEquals(2, f.chimes);
-    }
-
-    @Test
-    public void noUnlockedReminderWhenItHasNoPlace() {
-        for (int why = 1; why < 4; why++) {
-            f = new Fake().ready();
-            parkedInTheSeat();
-            if (why == 1) {
-                f.setup.setUnlockedReminder(false);
-            } else if (why == 2) {
-                f.rear(1, 2, 1);
-            }
-            getOut();
-            if (why == 3) {
-                f.raw.put(Sig.LOCK, 1);
-                f.run(2);
-                f.raw.put(Sig.LOCK, 0);
-            }
-            f.run(300);
-            assertEquals("case " + why, 0, f.chimes);
-        }
     }
 
     @Test
@@ -461,7 +409,6 @@ public class EngineTest {
         f.run(5);
         f.raw.put(Sig.REAR_LEFT_DOOR, 0);
         f.run(2);
-        f.raw.put(Sig.LOCK, 1);
         f.run(60);
         assertTrue(f.said.isEmpty());
         assertEquals(0, f.chimes);
@@ -499,7 +446,6 @@ public class EngineTest {
         parkedInTheSeat();
         f.run(25);
         getOut();
-        f.raw.put(Sig.LOCK, 1);
         f.run(60);
         assertTrue(f.said.isEmpty());
         assertEquals(0, f.chimes);
@@ -546,16 +492,6 @@ public class EngineTest {
         n.run(10);
         assertEquals(Arrays.asList("SENTRY=1@P", "SENTRY=0@P"), n.writes);
         assertTrue(n.setup.passed(Setup.Check.SENTRY_TEST));
-    }
-
-    @Test
-    public void lockTestChimesOnce() {
-        Fake n = new Fake();
-        n.run(1);
-        n.engine.armLockTest(n.now);
-        n.raw.put(Sig.LOCK, 1);
-        n.run(20);
-        assertEquals(1, n.chimes);
     }
 
     @Test

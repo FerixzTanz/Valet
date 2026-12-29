@@ -22,7 +22,6 @@ public final class Engine {
     static final long PARKED_WAIT_MS = 20_000;
     static final long CLIMATE_READY_MS = 5 * 60_000;
     static final long CLIMATE_TEST_MS = 30_000;
-    static final long LOCK_TEST_MS = 10 * 60_000;
 
     private static final class Queued {
         final WriteJob job;
@@ -57,9 +56,6 @@ public final class Engine {
     private long climateDue;
     private long climateOffAt = -1;
     private long lastTick;
-    private long lockTestUntil = -1;
-    private long lockChimeAt = -1;
-    private Boolean locked;
 
     public Engine(Setup setup, CarPort car, Out out) {
         this.setup = setup;
@@ -78,7 +74,6 @@ public final class Engine {
         parking(now);
         rearClimate(now);
         leftOpen.tick(state, now, setup.active(Setup.Feature.ALERT));
-        lockTest(now);
         endClimateTest(now);
         run(now);
     }
@@ -416,30 +411,5 @@ public final class Engine {
         setup.saveHome(at[0], at[1]);
         out.log("Home saved");
         return true;
-    }
-
-    /** After this, the next locking within ten minutes plays one chime, to learn whether the speaker still works. */
-    public void armLockTest(long now) {
-        lockTestUntil = now + LOCK_TEST_MS;
-        results.put(Setup.Check.SOUND_LOCKED, "Get out, close the door and lock the car. Listen for a chime.");
-    }
-
-    private void lockTest(long now) {
-        Integer l = state.i(Sig.LOCK);
-        boolean justLocked = l != null && l == 1 && Boolean.FALSE.equals(locked);
-        if (l != null) {
-            locked = l == 1;
-        }
-        if (justLocked && now < lockTestUntil) {
-            lockTestUntil = -1;
-            lockChimeAt = now + 3_000;
-            out.stayAwake(15_000);
-        }
-        if (lockChimeAt >= 0 && now >= lockChimeAt) {
-            lockChimeAt = -1;
-            out.chimeOutside();
-            out.log("Lock test chime sent");
-            results.put(Setup.Check.SOUND_LOCKED, "The chime was sent after locking. Did you hear it outside?");
-        }
     }
 }

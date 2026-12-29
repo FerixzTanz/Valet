@@ -8,10 +8,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A door or the trunk forgotten by a driver who is leaving. Locking is a sure sign of leaving, so it is checked soon
- * after. Without locking, something counts as forgotten once it has stood open a while with no door or trunk moving:
- * people getting out and unloading keep the alert quiet. This car does not lock with a door open, so that is the check
- * that catches a door which did not latch. Outside there is only a slow chime: strangers need not know more.
+ * A door or the trunk left open by a driver who walks away. It counts as forgotten once it has stood open a while with
+ * no door, trunk or seat changing, so people getting out and unloading keep the alert quiet. Whether the car is locked
+ * plays no part. Outside there is only a slow chime: strangers need not know more.
  */
 final class LeftOpen {
     /** Open this long when the driver opens the door to leave: worth a word. Shorter is somebody getting out. */
@@ -20,10 +19,8 @@ final class LeftOpen {
     /** The slow chime: this often, until it is closed, or for this long at most. */
     static final long APART_MS = 2_000;
     static final long RING_MS = 60_000;
-    /** All closed, everybody out, and still not locked. */
-    static final long UNLOCKED_MS = 60_000;
-    static final int UNLOCKED_CHIMES = 2;
-    static final long LOCK_WATCH_MS = 20_000;
+    /** All closed this long after getting out: the driver has left, and whoever opens something later is another story. */
+    static final long GONE_MS = 5 * 60_000;
     /** After a gap this long the car has slept and the moment has passed. */
     static final long STALE_MS = 30_000;
     private static final Sig[] SEATS = {Sig.DRIVER_SEAT, Sig.REAR_LEFT_SEAT, Sig.REAR_MIDDLE_SEAT, Sig.REAR_RIGHT_SEAT};
@@ -38,20 +35,14 @@ final class LeftOpen {
     private final Map<Sig, Integer> seats = new EnumMap<>(Sig.class);
     /** Already chimed for since it was opened. */
     private final Set<OpenItem> told = EnumSet.noneOf(OpenItem.class);
-    private Boolean locked;
     private long lastTick = Long.MIN_VALUE / 2;
     private long movedAt;
     private long seatedAt = Long.MIN_VALUE / 2;
     private long spokeAt = Long.MIN_VALUE / 2;
     private long awakeUntil;
     private boolean leaving;
-    /** Locked since the driver got out: from here on only locking counts, not somebody fetching something. */
-    private boolean left;
-    private long lockedAt = -1;
     private long ringUntil = -1;
     private long nextChime;
-    private boolean wasLocked;
-    private int unlockedChimes;
 
     LeftOpen(Setup setup, Out out) {
         this.setup = setup;
@@ -65,11 +56,6 @@ final class LeftOpen {
         Boolean seated = s.driverSeated();
         if (Boolean.TRUE.equals(seated)) {
             seatedAt = now;
-        }
-        Integer l = s.i(Sig.LOCK);
-        boolean justLocked = l != null && l == 1 && Boolean.FALSE.equals(locked);
-        if (l != null) {
-            locked = l == 1;
         }
         Integer gear = s.i(Sig.GEAR);
         if (!active || (gear != null && gear != Sig.GEAR_P) || slept) {
@@ -91,19 +77,12 @@ final class LeftOpen {
             }
             return;
         }
-        wasLocked |= justLocked;
-        if (justLocked && setup.passed(Setup.Check.SOUND_LOCKED)) {
-            left = true;
-            lockedAt = now;
-            awake(now);
-        }
         if (ringUntil >= 0) {
             ring(s, now);
-        } else if (lockedAt >= 0) {
-            afterLocking(s, now);
-        } else if (!left && seated != null) {
+        } else if (openedAt.isEmpty() && now - movedAt >= GONE_MS) {
+            reset();
+        } else if (seated != null) {
             forgotten(s, now);
-            stillUnlocked(s, now);
         }
     }
 
@@ -151,27 +130,11 @@ final class LeftOpen {
         }
     }
 
-    /** The trunk first gets time to finish closing, since many people lock while it still moves. */
-    private void afterLocking(CarState s, long now) {
-        List<OpenItem> found = new ArrayList<>();
-        for (OpenItem item : open(s)) {
-            if (now - lockedAt >= item.afterLockMs) {
-                found.add(item);
-            }
-        }
-        if (!found.isEmpty()) {
-            lockedAt = -1;
-            startRinging(s, now, found, "after locking");
-        } else if (now - lockedAt >= LOCK_WATCH_MS) {
-            lockedAt = -1;
-        }
-    }
-
-    private void startRinging(CarState s, long now, List<OpenItem> found, String why) {
+    private void startRinging(CarState s, long now, List<OpenItem> found) {
         told.addAll(found);
         ringUntil = now + RING_MS;
         nextChime = now;
-        out.log("Chiming outside, " + why + ": " + found);
+        out.log("Chiming outside, left open: " + found);
         ring(s, now);
     }
 
@@ -193,21 +156,6 @@ final class LeftOpen {
         }
     }
 
-    /** Forgotten to lock, or a door that did not latch while the car believes it is closed. */
-    private void stillUnlocked(CarState s, long now) {
-        if (wasLocked || unlockedChimes >= UNLOCKED_CHIMES || !setup.unlockedReminder() || !open(s).isEmpty()
-                || !Boolean.FALSE.equals(locked) || !Boolean.FALSE.equals(s.rearOccupied())) {
-            return;
-        }
-        awake(now);
-        if (now - movedAt >= UNLOCKED_MS + unlockedChimes * APART_MS) {
-            if (unlockedChimes++ == 0) {
-                out.log("Chimed outside, still unlocked");
-            }
-            out.chimeOutside();
-        }
-    }
-
     /** Left standing open while nobody gets out and nothing else moves. */
     private void forgotten(CarState s, long now) {
         List<OpenItem> found = new ArrayList<>();
@@ -222,7 +170,7 @@ final class LeftOpen {
             }
         }
         if (!found.isEmpty()) {
-            startRinging(s, now, found, "left open");
+            startRinging(s, now, found);
         }
     }
 
@@ -235,11 +183,7 @@ final class LeftOpen {
 
     private void reset() {
         leaving = false;
-        left = false;
-        lockedAt = -1;
         ringUntil = -1;
-        wasLocked = false;
-        unlockedChimes = 0;
     }
 
     /** Only things whose reading has been seen both open and closed on this car. */

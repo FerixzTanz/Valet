@@ -22,7 +22,6 @@ public enum Sig {
     REAR_LEFT_DOOR(Kind.ZONE, 0x21020100, 0x10),
     REAR_RIGHT_DOOR(Kind.ZONE, 0x21020100, 0x40),
     TRUNK(Kind.ZONE, 0x21020100, 0x20000000),
-    LOCK(Kind.FUNC, 0x20100900, 0),
     DRIVE_MODE(Kind.FUNC, 0x22010100, 0),
     REGEN(Kind.FUNC, 0x20020500, 0),
     /** Two names for one choice on this car: they move together, with opposite numbering. */

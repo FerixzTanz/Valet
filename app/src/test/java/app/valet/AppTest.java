@@ -49,7 +49,7 @@ public class AppTest {
         Car.VALUES.put(Sig.REAR_LEFT_DOOR.id + "/16", 1);
         assertEquals(Sig.GEAR_P, car.read(Sig.GEAR));
         assertEquals(1, car.read(Sig.REAR_LEFT_DOOR));
-        assertNull(Sig.LOCK.decode(car.read(Sig.LOCK)));
+        assertNull(Sig.REGEN.decode(car.read(Sig.REGEN)));
 
         List<String> heard = new ArrayList<>();
         car.deliverTo(new Handler(Looper.getMainLooper()), (sig, raw) -> heard.add(sig + "=" + raw));

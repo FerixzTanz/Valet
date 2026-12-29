@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3-alpha
+
+- Left open looks only at whether the doors and trunk are closed. Everything about locking is gone: the check after
+  locking, its test, and the still unlocked reminder.
+
 ## 0.3.2-alpha
 
 - A softer, lower chime, every two seconds instead of three.

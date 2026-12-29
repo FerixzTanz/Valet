@@ -302,15 +302,6 @@ public class MainActivity extends AppCompatActivity {
                 action("Play", true, s::testVoice), heard(setup, Setup.Check.SOUND_INSIDE, true), heard(setup, Setup.Check.SOUND_INSIDE, false));
         card("Chime outside", setup.passed(Setup.Check.SOUND_OUTSIDE) ? "Passed" : "Open your door and listen outside.",
                 action("Play", true, () -> s.command(e -> s.chimeOutside())), heard(setup, Setup.Check.SOUND_OUTSIDE, true), heard(setup, Setup.Check.SOUND_OUTSIDE, false));
-        String locked = s.result(Setup.Check.SOUND_LOCKED);
-        card("Chime after locking", setup.passed(Setup.Check.SOUND_LOCKED) ? "Passed" : locked != null ? locked
-                        : "Finds out whether the outside speaker still works once the car is locked. Needed for the chime when you lock.",
-                action("Start", true, () -> s.command(e -> e.armLockTest(android.os.SystemClock.elapsedRealtime()))),
-                heard(setup, Setup.Check.SOUND_LOCKED, true), heard(setup, Setup.Check.SOUND_LOCKED, false));
-        boolean unlocked = setup.unlockedReminder();
-        card("Still unlocked: " + (unlocked ? "on" : "off"), "Two chimes if the car is not locked a minute after everybody got out. "
-                        + "Not while a back seat is taken.",
-                action(unlocked ? "Turn off" : "Turn on", true, () -> setup.setUnlockedReminder(!unlocked)));
         String[] levels = {"soft", "medium", "loud"};
         card("Chime volume: " + levels[setup.chimeLevel() - 1], "Applies outside only.",
                 action("−", setup.chimeLevel() > 1, () -> setup.setChimeLevel(setup.chimeLevel() - 1)),
@@ -378,7 +369,7 @@ public class MainActivity extends AppCompatActivity {
         card("Thanks to dts88", "Based on Zeekr Shortcut by dts88 (https://github.com/dts88/zeekr-shortcut-car)\n\n"
                 + "Found how to control sentry and the rear climate, how to reach the outside speaker, and to read back every change.");
         card("Thanks to nagy592", "ZeekCommand by nagy592 (https://github.com/nagy592/ZeekCommand)\n\n"
-                + "The idea for this app, and the regen, door, lock and back seat readings.");
+                + "The idea for this app, and the regen, door and back seat readings.");
         note(asset("NOTICE.md"));
         note(asset("LICENSE"));
     }

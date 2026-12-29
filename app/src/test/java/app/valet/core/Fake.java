@@ -36,7 +36,6 @@ final class Fake implements CarPort, Out, Store {
         for (OpenItem i : OpenItem.values()) {
             raw.put(i.sig, 0);
         }
-        raw.put(Sig.LOCK, 0);
         raw.put(Sig.DRIVE_MODE, 0x22010102);
         raw.put(Sig.REGEN, 0x20020502);
         raw.put(Sig.STEERING_LEVEL, 0x20070802);

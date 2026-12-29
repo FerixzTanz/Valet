@@ -23,7 +23,7 @@ public final class Setup {
     public enum Check {
         PRESET_DAILY, PRESET_HIGHWAY, STEERING_TEST, SENTRY_TEST,
         /** The driver felt air in the back. The car's own answer was not enough: it only repeats the request. */
-        CLIMATE_BLOWS, SOUND_INSIDE, SOUND_OUTSIDE, SOUND_LOCKED
+        CLIMATE_BLOWS, SOUND_INSIDE, SOUND_OUTSIDE
     }
 
     public static final int DEFAULT_RADIUS = 300;
@@ -219,16 +219,6 @@ public final class Setup {
 
     public void setRadius(int metres) {
         store.put("home.radius", String.valueOf(Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, metres))));
-    }
-
-    // ---------------------------------------------------------------- left open: still unlocked
-
-    public boolean unlockedReminder() {
-        return store.get("unlocked.off") == null;
-    }
-
-    public void setUnlockedReminder(boolean on) {
-        store.put("unlocked.off", on ? null : "1");
     }
 
     // ---------------------------------------------------------------- outside volume
