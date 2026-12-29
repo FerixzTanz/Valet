@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import app.valet.car.CarLink;
+import app.valet.core.Preset;
 import app.valet.core.Setup;
 import app.valet.core.Sig;
 import app.valet.core.Target;
@@ -73,6 +74,41 @@ public class AppTest {
     @Config(sdk = 31, qualifiers = "w1280dp-h720dp-land-night-mdpi")
     public void everyPageDrawsAtNight() throws Exception {
         pages("night");
+    }
+
+    @Test
+    public void theButtonDrawsLikeVeils() throws Exception {
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+        android.content.Context c = new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Valet);
+        FloatingButton b = new FloatingButton(c, () -> { });
+        b.update(true, Preset.DAILY, false);
+        save(b.view, "button-daily");
+        assertEquals("the circle alone", 56, b.view.getMeasuredWidth());
+        b.update(true, Preset.DAILY, true);
+        b.update(true, Preset.HIGHWAY, true);
+        b.update(true, Preset.HIGHWAY, false);
+        save(b.view, "button-highway");
+        assertTrue("the name shows after a change", b.view.getMeasuredWidth() > 100);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        save(b.view, "button-highway-later");
+        assertEquals(56, b.view.getMeasuredWidth());
+        b.update(false, null, false);
+        assertNull(b.view);
+    }
+
+    private static void save(View v, String name) throws Exception {
+        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(200, 80, Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xFFB9BEC6);
+        Canvas canvas = new Canvas(b);
+        canvas.translate(12, 12);
+        v.draw(canvas);
+        File out = new File("build/screens/" + name + ".png");
+        assertTrue(out.getParentFile().isDirectory() || out.getParentFile().mkdirs());
+        try (FileOutputStream s = new FileOutputStream(out)) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, s);
+        }
     }
 
     private void pages(String mode) throws Exception {

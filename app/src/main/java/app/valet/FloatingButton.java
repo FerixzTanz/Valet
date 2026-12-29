@@ -3,30 +3,46 @@ package app.valet;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import app.valet.core.Preset;
 
-/** One large button over other apps. Tap switches Daily and Highway, drag moves it. Main thread only. */
+/**
+ * The switch button over other apps, drawn like Veil's moon: a small round button, orange while Highway is on and
+ * grey for Daily. After a change the name shows beside it for a moment. Tap switches, drag moves. Main thread only.
+ */
 final class FloatingButton {
-    private static final int WIDTH_DP = 150;
-    private static final int HEIGHT_DP = 88;
+    private static final long BADGE_MS = 1_500;
 
     private final Context context;
     private final Runnable onTap;
     private final WindowManager windows;
     private final SharedPreferences place;
-    private TextView view;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable hideBadge = this::hideBadge;
+    /** The circle and its badge; package-private for the drawing test. */
+    LinearLayout view;
+    private ImageView icon;
+    private TextView badge;
     private WindowManager.LayoutParams params;
+    /** Left edge of the circle, wherever the badge is. */
+    private int circleX;
+    private Preset shown;
+    private boolean wasBusy;
 
     FloatingButton(Context context, Runnable onTap) {
         this.context = context;
@@ -40,17 +56,28 @@ final class FloatingButton {
             hide();
             return;
         }
-        if (view == null && !attach()) {
+        boolean fresh = view == null;
+        if (fresh && !attach()) {
             return;
         }
-        String text = busy ? "…" : preset == Preset.DAILY ? "Daily" : preset == Preset.HIGHWAY ? "Highway" : "Custom";
-        if (!text.contentEquals(view.getText())) {
-            view.setText(text);
+        if (fresh || preset != shown || busy != wasBusy) {
+            icon.setImageTintList(ColorStateList.valueOf(context.getColor(
+                    preset == Preset.HIGHWAY ? R.color.energy : R.color.text_secondary)));
+            // Faint while changing, and when the car is in neither preset.
+            icon.setImageAlpha(busy || preset == null ? 110 : 255);
+            view.setContentDescription(preset == Preset.HIGHWAY ? "Switch to Daily" : "Switch to Highway");
         }
-        view.setAlpha(busy ? 0.6f : 1f);
+        if (!busy && !fresh && preset != null && preset != shown) {
+            showBadge(preset == Preset.HIGHWAY ? "Highway" : "Daily");
+        }
+        if (!busy || fresh) {
+            shown = preset;
+        }
+        wasBusy = busy;
     }
 
     void hide() {
+        main.removeCallbacks(hideBadge);
         if (view != null) {
             try {
                 windows.removeView(view);
@@ -62,35 +89,76 @@ final class FloatingButton {
     }
 
     private boolean attach() {
-        TextView v = new TextView(context);
-        v.setGravity(Gravity.CENTER);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        v.setTextColor(context.getColor(R.color.text_primary));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(context.getColor(R.color.overlay_button));
-        bg.setCornerRadius(dp(HEIGHT_DP) / 2f);
-        bg.setStroke(dp(2), context.getColor(R.color.energy));
-        v.setBackground(bg);
-        params = new WindowManager.LayoutParams(dp(WIDTH_DP), dp(HEIGHT_DP),
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        int size = size();
+        LinearLayout box = new LinearLayout(context);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        icon = new ImageView(context);
+        icon.setBackgroundResource(R.drawable.bg_button);
+        icon.setImageResource(R.drawable.ic_road);
+        icon.setPadding(dp(14), dp(14), dp(14), dp(14));
+        box.addView(icon, new LinearLayout.LayoutParams(size, size));
+        badge = new TextView(context);
+        badge.setTextAppearance(R.style.TextAppearance_Valet_Row);
+        badge.setTextColor(context.getColor(R.color.text_primary));
+        badge.setBackgroundResource(R.drawable.bg_button_badge);
+        badge.setPadding(dp(12), dp(6), dp(12), dp(6));
+        badge.setVisibility(View.GONE);
+        box.addView(badge, badgeParams(true));
+        params = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        params.x = place.getInt("x", dp(40));
-        params.y = place.getInt("y", dp(300));
-        touch(v);
+        android.util.DisplayMetrics screen = context.getResources().getDisplayMetrics();
+        circleX = clamp(place.getInt("x", dp(40)), screen.widthPixels - size);
+        params.x = circleX;
+        params.y = clamp(place.getInt("y", dp(300)), screen.heightPixels - size);
+        touch(box);
         try {
-            windows.addView(v, params);
+            windows.addView(box, params);
         } catch (RuntimeException e) {
             Log.w("Valet", "button: " + e);
             return false;
         }
-        view = v;
+        view = box;
         return true;
     }
 
+    private LinearLayout.LayoutParams badgeParams(boolean right) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(right ? dp(8) : 0, 0, right ? 0 : dp(8), 0);
+        return p;
+    }
+
+    /** The name opens towards the middle of the screen, and the circle itself stays where it is. */
+    void showBadge(String text) {
+        badge.setText(text);
+        badge.setVisibility(View.VISIBLE);
+        boolean right = circleX + size() / 2 < context.getResources().getDisplayMetrics().widthPixels / 2;
+        view.removeView(badge);
+        view.addView(badge, right ? 1 : 0, badgeParams(right));
+        badge.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        params.x = right ? circleX : circleX - badge.getMeasuredWidth() - dp(8);
+        windows.updateViewLayout(view, params);
+        main.removeCallbacks(hideBadge);
+        main.postDelayed(hideBadge, BADGE_MS);
+    }
+
+    private void hideBadge() {
+        if (view != null && badge.getVisibility() != View.GONE) {
+            badge.setVisibility(View.GONE);
+            params.x = circleX;
+            windows.updateViewLayout(view, params);
+        }
+    }
+
+    private int size() {
+        return context.getResources().getDimensionPixelSize(R.dimen.button_size);
+    }
+
     @SuppressLint("ClickableViewAccessibility")
-    private void touch(TextView v) {
+    private void touch(View v) {
         int slop = ViewConfiguration.get(context).getScaledTouchSlop() * 2;
         float[] down = new float[2];
         int[] from = new int[2];
@@ -101,6 +169,7 @@ final class FloatingButton {
                 case MotionEvent.ACTION_DOWN:
                     down[0] = e.getRawX();
                     down[1] = e.getRawY();
+                    hideBadge();
                     from[0] = params.x;
                     from[1] = params.y;
                     dragging[0] = false;
@@ -111,15 +180,16 @@ final class FloatingButton {
                     dragging[0] |= Math.hypot(dx, dy) > slop;
                     if (dragging[0]) {
                         android.util.DisplayMetrics screen = context.getResources().getDisplayMetrics();
-                        params.x = clamp(from[0] + (int) dx, screen.widthPixels - params.width);
-                        params.y = clamp(from[1] + (int) dy, screen.heightPixels - params.height);
+                        params.x = clamp(from[0] + (int) dx, screen.widthPixels - size());
+                        circleX = params.x;
+                        params.y = clamp(from[1] + (int) dy, screen.heightPixels - size());
                         windows.updateViewLayout(self, params);
                     }
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
                     if (dragging[0]) {
-                        place.edit().putInt("x", params.x).putInt("y", params.y).apply();
+                        place.edit().putInt("x", circleX).putInt("y", params.y).apply();
                     } else {
                         self.performClick();
                     }

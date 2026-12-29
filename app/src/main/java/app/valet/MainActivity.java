@@ -376,7 +376,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void about() {
         card("Valet " + BuildConfig.VERSION_NAME, "An independent, experimental app for the Zeekr 7X. Not made or approved by Zeekr. "
-                + "It has no internet permission.\n\nBased on Zeekr Shortcut by dts88 (https://github.com/dts88/zeekr-shortcut-car)");
+                + "It has no internet permission.");
+        card("Thanks to dts88", "Based on Zeekr Shortcut by dts88 (https://github.com/dts88/zeekr-shortcut-car)\n\n"
+                + "Found how to control sentry and the rear climate, how to reach the outside speaker, and to read back every change.");
+        card("Thanks to nagy592", "ZeekCommand by nagy592 (https://github.com/nagy592/ZeekCommand)\n\n"
+                + "The idea for this app, and the regen, door, window, lock and back seat readings.");
         note(asset("NOTICE.md"));
         note(asset("LICENSE"));
     }

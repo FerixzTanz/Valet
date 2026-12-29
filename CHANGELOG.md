@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1-alpha
+
+- The floating button now looks like Veil's: small and round, orange in Highway, grey in Daily. The name shows beside
+  it for a moment after a change.
+- dts88 and nagy592 are credited on the About page and in the README.
+
 ## 0.2.0-alpha
 
 - Steering joins the presets after its own test: Comfort for Daily, Sport for Highway.

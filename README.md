@@ -48,6 +48,18 @@ Release builds are signed with your own key, never one from this repository. Set
 `VALET_KEYSTORE_PASSWORD`, `VALET_KEY_ALIAS`, `VALET_KEY_PASSWORD`. Without them the release APK is unsigned and cannot
 be installed. Keep the key: an update signed with another one means uninstalling and doing setup again.
 
+## Credits
+
+Valet exists because of two people who worked out how the car can be read and controlled, and shared it:
+
+- **dts88**, [Zeekr Shortcut](https://github.com/dts88/zeekr-shortcut-car): sentry, rear climate, the outside speaker,
+  and the habit of reading back every change.
+- **nagy592**, [ZeekCommand](https://github.com/nagy592/ZeekCommand): the idea for this app, and the regen, door,
+  window, lock and back seat readings.
+
+Based on Zeekr Shortcut by dts88 (https://github.com/dts88/zeekr-shortcut-car). Neither author has reviewed or
+endorsed Valet. All sources and their licences are in `NOTICE.md`.
+
 ## Licence
 
-GPL-3.0. Based on [Zeekr Shortcut by dts88](https://github.com/dts88/zeekr-shortcut-car); all sources are in `NOTICE.md`.
+GPL-3.0.

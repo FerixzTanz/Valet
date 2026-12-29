@@ -151,6 +151,13 @@ public class ValetService extends Service implements LocationListener, CarLink.L
         return null;
     }
 
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        // Day and night have their own colours: drawn again at the next tick.
+        button.hide();
+    }
+
     private void foreground() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, getString(R.string.app_name),
