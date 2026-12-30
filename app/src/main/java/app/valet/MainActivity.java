@@ -14,6 +14,7 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -29,17 +30,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
-import app.valet.core.Engine;
 import app.valet.core.OpenItem;
-import app.valet.core.Preset;
+import app.valet.core.Profile;
+import app.valet.core.Profiles;
 import app.valet.core.Setup;
+import app.valet.core.Sig;
 
 /** The whole interface: a list of sections on the left, one page on the right. */
 public class MainActivity extends AppCompatActivity {
     enum Page {
-        TODAY("Today"), PRESETS("Drive presets"), SENTRY("Sentry"), ALERT("Left open"), CLIMATE("Rear climate"),
-        REPORT("Report"), ABOUT("About");
+        TODAY("Today"), PROFILES("Profiles"), SENTRY("Sentry"), ALERT("Left open"), REPORT("Report"), ABOUT("About");
 
         final String title;
 
@@ -100,7 +102,6 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Each time, not only the first: a service started in the background may not use location until the app was seen.
         ValetService.start(this);
         ValetService s = ValetService.get();
         if (s != null) {
@@ -123,7 +124,6 @@ public class MainActivity extends AppCompatActivity {
         render(true);
     }
 
-    /** Describes the page twice: first only as text, and builds views only if that text changed. */
     private void render(boolean force) {
         building = false;
         signature.setLength(0);
@@ -180,17 +180,14 @@ public class MainActivity extends AppCompatActivity {
             case TODAY:
                 today(s);
                 break;
-            case PRESETS:
-                presets(s);
+            case PROFILES:
+                profiles(s);
                 break;
             case SENTRY:
                 sentry(s);
                 break;
-            case ALERT:
-                alert(s);
-                break;
             default:
-                climate(s);
+                alert(s);
         }
     }
 
@@ -198,21 +195,30 @@ public class MainActivity extends AppCompatActivity {
 
     private void today(ValetService s) {
         Setup setup = s.setup();
+        Profiles profiles = s.profiles();
         ValetService.View v = s.view();
-        if (setup.versionChanged()) {
-            card("The car's software has changed", "Drive presets are paused until the options are recorded again under Drive presets.");
+        if (!setup.codesTrusted()) {
+            card("The car's software has changed", "It is now " + setup.carVersion() + ". The drive settings are paused in case "
+                    + "their codes changed. Check a profile applies correctly in Park, then confirm.",
+                    action("I've checked, trust this version", true, () -> {
+                        setup.trustThisVersion();
+                        render(true);
+                    }));
         }
-        if (setup.ready(Setup.Feature.PRESETS)) {
-            boolean can = !v.busy && (v.state.parked() || setup.active(Setup.Feature.SWITCH));
-            card("Now: " + (v.busy ? "changing…" : v.preset == Preset.DAILY ? "Daily" : v.preset == Preset.HIGHWAY ? "Highway" : "neither preset"),
-                    "Daily is Eco with regen High. Highway is Eco with regen Low."
-                            + (setup.steering() == null ? "" : " Steering: Comfort for Daily, Sport for Highway."),
-                    action("Daily", can, () -> s.command(e -> e.choose(Preset.DAILY, false))),
-                    action("Highway", can, () -> s.command(e -> e.choose(Preset.HIGHWAY, false))));
+        List<String> names = profiles.names();
+        String nowName = v.profileIndex >= 0 && v.profileIndex < names.size() ? names.get(v.profileIndex) : "neither";
+        boolean can = !v.busy && setup.codesTrusted() && (v.state.parked() || setup.active(Setup.Feature.BUTTON));
+        Action[] picks = new Action[names.size()];
+        for (int i = 0; i < names.size(); i++) {
+            int slot = i;
+            picks[i] = action(names.get(i), can, () -> s.command(e -> e.apply(slot, false)));
         }
-        toggle(setup, Setup.Feature.PRESETS, "Daily when I get in", "Set in P each time you sit down. Highway lasts for one drive.");
-        toggle(setup, Setup.Feature.SWITCH, "Floating switch button", "Switches Daily and Highway with one tap, also while driving. It waits until you are not braking or turning.");
-        if (setup.active(Setup.Feature.SWITCH) && !Settings.canDrawOverlays(this)) {
+        card("Now: " + (v.busy ? "changing…" : nowName), "Tap a profile to set it now.", picks);
+        toggle(setup, Setup.Feature.DRIVE_ENTRY, "Set my default profile when I get in",
+                "Applied in P each time you sit down. Any profile you pick lasts for that drive.");
+        toggle(setup, Setup.Feature.BUTTON, "Floating profile button",
+                "Press it and the profiles fan out; slide to one. It waits until you are not braking or turning.");
+        if (setup.active(Setup.Feature.BUTTON) && !Settings.canDrawOverlays(this)) {
             card("The button needs permission", "Allow Valet to show over other apps.", action("Allow", true, () ->
                     open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
         }
@@ -221,46 +227,65 @@ public class MainActivity extends AppCompatActivity {
         toggle(setup, Setup.Feature.CLIMATE, "Rear climate follows the back seats", "On when someone or something is on a back seat, off a minute after all are empty.");
     }
 
-    private void presets(ValetService s) {
+    private void profiles(ValetService s) {
         Setup setup = s.setup();
-        boolean parked = s.view().state.parked();
-        note("Park first. For each option: choose it in the car's own menu, come back here, then tap Record.");
-        if (setup.versionChanged()) {
-            note("The car's software has changed since these were recorded, so they need recording again.");
-        }
-        for (Setup.Code c : Setup.Code.values()) {
-            Integer code = setup.code(c);
-            String name = Setup.label(c);
-            card(Character.toUpperCase(name.charAt(0)) + name.substring(1), code == null ? "Not recorded" : "Recorded: 0x" + Integer.toHexString(code),
-                    action("Record", parked, () -> s.record(c, problem -> {
-                        message = problem == null ? "" : problem;
+        Profiles profiles = s.profiles();
+        boolean trusted = setup.codesTrusted();
+        note("Up to three profiles. Each sets drive mode, regen and steering. The values are the ones confirmed on your car.");
+        int def = profiles.defaultIndex();
+        int count = profiles.count();
+        for (int i = 0; i < count; i++) {
+            int slot = i;
+            Profile p = profiles.get(i);
+            card(p.name + (i == def ? "   ✓ default" : ""), p.summary(),
+                    action("Drive: " + p.drive.label, trusted, () -> {
+                        profiles.set(slot, p.withDrive(Profile.next(p.drive, Profile.Drive.values())));
                         render(true);
-                    })));
+                    }),
+                    action("Regen: " + p.regen.label, trusted, () -> {
+                        profiles.set(slot, p.withRegen(Profile.next(p.regen, Profile.Regen.values())));
+                        render(true);
+                    }),
+                    action("Steer: " + p.steer.label, trusted, () -> {
+                        profiles.set(slot, p.withSteer(Profile.next(p.steer, Profile.Steer.values())));
+                        render(true);
+                    }));
+            card("", "", action("Rename", true, () -> rename(profiles, slot)),
+                    action("Make default", i != def, () -> {
+                        profiles.setDefault(slot);
+                        render(true);
+                    }),
+                    action("Remove", count > 1, () -> {
+                        profiles.remove(slot);
+                        render(true);
+                    }));
         }
-        boolean ready = setup.codesReady() && parked && !s.view().busy;
-        presetTest(s, Preset.HIGHWAY, Setup.Check.PRESET_HIGHWAY, "Low", ready);
-        presetTest(s, Preset.DAILY, Setup.Check.PRESET_DAILY, "High", ready);
-        String steering = s.result(Setup.Check.STEERING_TEST);
-        card("Steering", steering != null ? steering : setup.steering() != null ? "Passed"
-                        : "Adds steering to the presets: Comfort for Daily, Sport for Highway. The test changes it, asks you, and puts it back.",
-                action("Test", parked && !s.view().busy, () -> s.command(Engine::testSteering)),
-                action("Yes, it does", s.steeringAsked(), () -> s.command(e -> e.steeringSeen(true))),
-                action("No", s.steeringAsked(), () -> s.command(e -> e.steeringSeen(false))));
-        card("Start over", "Forgets the recorded drive options.", action("Clear", true, () -> {
-            setup.clearCodes();
-            render(true);
-        }));
+        if (count < Profiles.MAX) {
+            card("Add a profile", "", action("Add", true, () -> {
+                profiles.add();
+                render(true);
+            }));
+        }
+        card("Move the button", "Tap, then drag the floating button where you want it. It snaps to the nearer edge.",
+                action("Reposition", setup.active(Setup.Feature.BUTTON) && Settings.canDrawOverlays(this), s::repositionButton));
     }
 
-    private void presetTest(ValetService s, Preset p, Setup.Check check, String regen, boolean ready) {
-        Setup setup = s.setup();
-        String result = s.result(check);
-        String name = p == Preset.DAILY ? "Daily" : "Highway";
-        boolean followed = "The car followed.".equals(result);
-        card("Test " + name, setup.passed(check) ? "Passed" : result == null ? "Sets Eco and regen " + regen + "."
-                        : followed ? "The car followed. Does its menu show Eco and " + regen + "?" : result,
-                action("Test", ready, () -> s.command(e -> e.testPreset(p))),
-                action("Yes, it does", followed && !setup.passed(check), () -> setup.pass(check, true)));
+    private void rename(Profiles profiles, int slot) {
+        EditText field = new EditText(this);
+        field.setText(profiles.get(slot).name);
+        field.setSingleLine(true);
+        new android.app.AlertDialog.Builder(this, R.style.Theme_Valet)
+                .setTitle("Profile name")
+                .setView(field)
+                .setPositiveButton("Save", (d, w) -> {
+                    String name = field.getText().toString().trim();
+                    if (!name.isEmpty()) {
+                        profiles.set(slot, profiles.get(slot).withName(name));
+                    }
+                    render(true);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void sentry(ValetService s) {
@@ -277,62 +302,31 @@ public class MainActivity extends AppCompatActivity {
                     message = ok ? "" : "No good position. Nothing was saved.";
                     render(true);
                 })),
-                action("Delete", setup.hasHome(), setup::forgetHome));
+                action("Delete", setup.hasHome(), () -> {
+                    setup.forgetHome();
+                    render(true);
+                }));
         card("Home is within " + setup.radius() + " m", "Make it wider if sentry turns on at home.",
                 action("− 50", setup.radius() > Setup.MIN_RADIUS, () -> setup.setRadius(setup.radius() - 50)),
                 action("+ 50", setup.radius() < Setup.MAX_RADIUS, () -> setup.setRadius(setup.radius() + 50)));
-        String result = s.result(Setup.Check.SENTRY_TEST);
-        card("Test sentry", result != null ? result : setup.passed(Setup.Check.SENTRY_TEST) ? "Passed"
-                        : "Switches it and puts it back as it was. In P only.",
-                action("Test", s.view().state.parked() && !s.view().busy, () -> s.command(Engine::testSentry)));
     }
 
     private void alert(ValetService s) {
         Setup setup = s.setup();
-        note("Open and close each one once with Valet running. Only those seen both open and closed are watched, "
-                + "so check that the right name changes.");
+        note("Doors and trunk only. Turn it on under Today. A voice names what is open as you leave; the chime is outside.");
         StringBuilder items = new StringBuilder();
         for (OpenItem item : OpenItem.values()) {
             Boolean open = item.open(s.view().state);
             items.append(items.length() == 0 ? "" : "\n").append(label(item)).append(": ")
-                    .append(open == null ? "no reading" : open ? "open" : "closed").append(proof(setup, item.name()));
+                    .append(open == null ? "no reading" : open ? "open" : "closed");
         }
-        card("Watched", items.toString());
-        card("Voice inside", setup.passed(Setup.Check.SOUND_INSIDE) ? "Passed" : "Play it, then answer.",
-                action("Play", true, s::testVoice), heard(setup, Setup.Check.SOUND_INSIDE, true), heard(setup, Setup.Check.SOUND_INSIDE, false));
-        card("Chime outside", setup.passed(Setup.Check.SOUND_OUTSIDE) ? "Passed" : "Open your door and listen outside.",
-                action("Play", true, () -> s.command(e -> s.chimeOutside())), heard(setup, Setup.Check.SOUND_OUTSIDE, true), heard(setup, Setup.Check.SOUND_OUTSIDE, false));
+        card("What it reads now", items.toString());
+        card("Voice inside", "A test of the cabin voice.", action("Play", true, s::testVoice));
+        card("Chime outside", "A test of the outside speaker.", action("Play", true, s::chimeOutside));
         String[] levels = {"soft", "medium", "loud"};
         card("Chime volume: " + levels[setup.chimeLevel() - 1], "Applies outside only.",
                 action("−", setup.chimeLevel() > 1, () -> setup.setChimeLevel(setup.chimeLevel() - 1)),
                 action("+", setup.chimeLevel() < 3, () -> setup.setChimeLevel(setup.chimeLevel() + 1)));
-    }
-
-    private Action heard(Setup setup, Setup.Check c, boolean yes) {
-        return action(yes ? "I heard it" : "I did not", setup.passed(c) != yes, () -> setup.pass(c, yes));
-    }
-
-    private void climate(ValetService s) {
-        Setup setup = s.setup();
-        Boolean taken = s.view().state.rearOccupied();
-        card("Back seats", (taken == null ? "No reading" : taken ? "Taken" : "Empty") + proof(setup, Setup.REAR)
-                + "\nPress firmly on a back seat, or put your bag or child seat there, to see whether the car notices.");
-        String result = s.result(Setup.Check.CLIMATE_BLOWS);
-        boolean parked = s.view().state.parked();
-        boolean asked = result != null && result.startsWith("On for");
-        card("Test rear climate", result != null ? result : setup.passed(Setup.Check.CLIMATE_BLOWS) ? "Passed"
-                        : "Switches it on for 30 seconds so that you can feel for air in the back.",
-                action("Test", parked && !s.view().busy && !asked, () -> s.command(e -> e.testClimate(android.os.SystemClock.elapsedRealtime()))),
-                action("Air is blowing", asked, () -> s.command(e -> e.climateFelt(true))),
-                action("Nothing", asked, () -> s.command(e -> e.climateFelt(false))));
-        String[] next = {"off", "on", "off again"};
-        card("If nothing blows", "Set the rear climate in the car's own menu to off, on, then off again, tapping Record after each. "
-                        + "Valet lists what moved, for the report.\n" + s.scan(),
-                action("Record " + next[s.scanShots() % 3], parked, () -> s.recordClimate(() -> render(true))));
-    }
-
-    private static String proof(Setup setup, String what) {
-        return setup.proven(what) ? "  ✓" : setup.saw(what, true) || setup.saw(what, false) ? "  (seen one way only)" : "";
     }
 
     static String label(OpenItem item) {
@@ -512,7 +506,7 @@ public class MainActivity extends AppCompatActivity {
     private void toggle(Setup setup, Setup.Feature f, String title, String body) {
         boolean ready = setup.ready(f);
         boolean on = setup.active(f);
-        String under = ready ? body : body + "\nNot ready: " + missing(setup, f);
+        String under = ready ? body : body + "\nNot ready: " + missing(f);
         signature.append('|').append(title).append(under).append(on);
         if (!building) {
             return;
@@ -542,18 +536,15 @@ public class MainActivity extends AppCompatActivity {
         add(box, 12);
     }
 
-    private static String missing(Setup setup, Setup.Feature f) {
+    private static String missing(Setup.Feature f) {
         switch (f) {
-            case PRESETS:
-                return setup.codesReady() ? "run both tests under Drive presets." : "record the options under Drive presets.";
-            case SWITCH:
-                return setup.ready(Setup.Feature.PRESETS) ? "check the voice under Left open." : "finish Drive presets first.";
+            case DRIVE_ENTRY:
+            case BUTTON:
+                return "the car software changed; confirm it on Today.";
             case SENTRY:
-                return setup.hasHome() ? "run the test under Sentry." : "save your home under Sentry.";
-            case ALERT:
-                return "finish the checks under Left open.";
+                return "save your home under Sentry.";
             default:
-                return "finish the checks under Rear climate.";
+                return "";
         }
     }
 

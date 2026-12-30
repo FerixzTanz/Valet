@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0-alpha
+
+- Profiles replace the fixed Daily/Highway pair. Up to three, each with its own name, drive mode, regen and steering.
+  One is the default, applied in P each time you get in; any you pick lasts for that drive. Edit them on the new
+  **Profiles** tab, where you also add, remove, rename and set the default. Daily and Highway are there to start with.
+- The floating button fans the profiles out when you press it; slide onto one and let go to set it, let go on the button
+  to cancel. Moving it is now a deliberate step: tap *Reposition* on the Profiles tab, then drag; it still snaps to the
+  nearer edge. Grey on the default profile, orange on any other.
+- The in-app tests and recording are gone. The settings they confirmed are baked in for software 2.3, so every feature
+  works as soon as you switch it on. If the car reports a different software version, the drive features pause and Today
+  shows a banner; confirm a profile applies correctly and tap to trust the new version.
+
 ## 0.3.4-alpha
 
 - The floating button now behaves like Veil's: a tap switches, and to move it you press and hold until it grows, then

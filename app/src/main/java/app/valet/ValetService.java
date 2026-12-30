@@ -32,18 +32,16 @@ import java.util.Date;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import app.valet.car.CarLink;
 import app.valet.core.CarState;
 import app.valet.core.Engine;
 import app.valet.core.Out;
-import app.valet.core.Preset;
+import app.valet.core.Profiles;
 import app.valet.core.Say;
 import app.valet.core.Setup;
 import app.valet.core.Sig;
-import app.valet.core.SnapshotDiff;
 
 /** Keeps Valet running: reads the car, gives the {@link Engine} its clock, and does what it asks. */
 public class ValetService extends Service implements LocationListener, CarLink.Listener, Out {
@@ -60,13 +58,13 @@ public class ValetService extends Service implements LocationListener, CarLink.L
     /** What the screens show. Built on the car thread, never changed afterwards. */
     public static final class View {
         public final CarState state;
-        public final Preset preset;
+        public final int profileIndex;
         public final boolean busy;
         public final boolean position;
 
-        View(CarState state, Preset preset, boolean busy, boolean position) {
+        View(CarState state, int profileIndex, boolean busy, boolean position) {
             this.state = state;
-            this.preset = preset;
+            this.profileIndex = profileIndex;
             this.busy = busy;
             this.position = position;
         }
@@ -75,15 +73,13 @@ public class ValetService extends Service implements LocationListener, CarLink.L
     private static volatile ValetService running;
 
     private final Deque<String> log = new ArrayDeque<>();
-    private final List<Map<String, Integer>> shots = new ArrayList<>();
-    private volatile String scan = "Not recorded";
-    private volatile int scanShots;
-    private volatile View view = new View(new CarState(), null, false, false);
+    private volatile View view = new View(new CarState(), -1, false, false);
     private final CarLink car = CarLink.get();
     private final Handler main = new Handler(Looper.getMainLooper());
     private HandlerThread thread;
     private Handler handler;
     private Setup setup;
+    private Profiles profiles;
     private Engine engine;
     private Sounds sounds;
     private FloatingButton button;
@@ -110,10 +106,12 @@ public class ValetService extends Service implements LocationListener, CarLink.L
     @Override
     public void onCreate() {
         super.onCreate();
-        setup = new Setup(new PrefsStore(this), carVersion());
-        engine = new Engine(setup, car, this);
+        PrefsStore store = new PrefsStore(this);
+        setup = new Setup(store, carVersion());
+        profiles = new Profiles(store);
+        engine = new Engine(setup, profiles, car, this);
         sounds = new Sounds(this, this::log);
-        button = new FloatingButton(this, () -> command(Engine::toggle));
+        button = new FloatingButton(this, slot -> command(e -> e.apply(slot, true)));
         foreground();
         thread = new HandlerThread("valet-car");
         thread.start();
@@ -228,12 +226,14 @@ public class ValetService extends Service implements LocationListener, CarLink.L
     }
 
     private void publish() {
-        View v = new View(new CarState(engine.state), setup.current(engine.state), engine.busy(),
-                engine.track.current() != null);
+        int cur = engine.currentIndex();
+        View v = new View(new CarState(engine.state), cur, engine.busy(), engine.track.current() != null);
         view = v;
         Integer gear = v.state.i(Sig.GEAR);
-        boolean show = setup.active(Setup.Feature.SWITCH) && gear != null && (gear == Sig.GEAR_P || gear == Sig.GEAR_D);
-        main.post(() -> button.update(show, v.preset, v.busy));
+        boolean show = setup.active(Setup.Feature.BUTTON) && gear != null && (gear == Sig.GEAR_P || gear == Sig.GEAR_D);
+        java.util.List<String> names = profiles.names();
+        int def = profiles.defaultIndex();
+        main.post(() -> button.update(show, names, cur, def, v.busy));
     }
 
     // ---------------------------------------------------------------- for the screens
@@ -246,8 +246,12 @@ public class ValetService extends Service implements LocationListener, CarLink.L
         return setup;
     }
 
-    public String result(Setup.Check c) {
-        return engine.result(c);
+    public Profiles profiles() {
+        return profiles;
+    }
+
+    public void repositionButton() {
+        main.post(() -> button.armMove());
     }
 
     public String carStatus() {
@@ -266,13 +270,6 @@ public class ValetService extends Service implements LocationListener, CarLink.L
         });
     }
 
-    public void record(Setup.Code code, Consumer<String> answer) {
-        command(e -> {
-            String problem = e.record(code);
-            main.post(() -> answer.accept(problem));
-        });
-    }
-
     public void saveHome(Consumer<Boolean> answer) {
         command(e -> {
             boolean ok = e.saveHome();
@@ -284,45 +281,8 @@ public class ValetService extends Service implements LocationListener, CarLink.L
         sounds.speak(java.util.Collections.singletonList(Say.SOUND_TEST));
     }
 
-    public int scanShots() {
-        return scanShots;
-    }
-
-    public String scan() {
-        return scan;
-    }
-
-    /** Notes every readable setting with the rear climate off, on and off; then lists what moved. Reads only. */
-    public void recordClimate(Runnable done) {
-        command(e -> {
-            if (shots.size() >= SnapshotDiff.SHOTS) {
-                shots.clear();
-            }
-            shots.add(car.snapshot());
-            scanShots = shots.size();
-            scan = "Recorded " + shots.size() + " of " + SnapshotDiff.SHOTS;
-            if (shots.size() == SnapshotDiff.SHOTS) {
-                List<String> moved = SnapshotDiff.switched(shots);
-                StringBuilder s = new StringBuilder("Settings read: " + shots.get(0).size() + "\nMoved: " + moved.size());
-                append(s, moved);
-                scan = s.toString();
-            }
-            main.post(done);
-        });
-    }
-
-    public boolean steeringAsked() {
-        return engine.steeringAsked();
-    }
-
-    private static void append(StringBuilder s, List<String> lines) {
-        for (String line : lines.subList(0, Math.min(60, lines.size()))) {
-            s.append("\n  ").append(line);
-        }
-    }
-
     public String report() {
-        return Report.build(this, setup, view, car, sounds.hasOutside(), hasLocationPermission(), scan, logLines());
+        return Report.build(this, setup, view, car, sounds.hasOutside(), hasLocationPermission(), profiles, logLines());
     }
 
     public List<String> logLines() {

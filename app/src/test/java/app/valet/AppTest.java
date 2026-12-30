@@ -27,10 +27,10 @@ import org.robolectric.annotation.GraphicsMode;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import app.valet.car.CarLink;
-import app.valet.core.Preset;
 import app.valet.core.Setup;
 import app.valet.core.Sig;
 import app.valet.core.Target;
@@ -80,19 +80,18 @@ public class AppTest {
     public void theButtonDrawsLikeVeils() throws Exception {
         org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
         android.content.Context c = new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Valet);
-        FloatingButton b = new FloatingButton(c, () -> { });
-        b.update(true, Preset.DAILY, false);
-        save(b.view, "button-daily");
-        assertEquals("the circle alone", 56, b.view.getMeasuredWidth());
-        b.update(true, Preset.DAILY, true);
-        b.update(true, Preset.HIGHWAY, true);
-        b.update(true, Preset.HIGHWAY, false);
-        save(b.view, "button-highway");
+        FloatingButton b = new FloatingButton(c, slot -> { });
+        List<String> names = Arrays.asList("Daily", "Highway");
+        b.update(true, names, 0, 0, false);
+        save(b.view, "button-default");
+        assertEquals("the circle alone on the default", 56, b.view.getMeasuredWidth());
+        b.update(true, names, 1, 0, false);
+        save(b.view, "button-chosen");
         assertTrue("the name shows after a change", b.view.getMeasuredWidth() > 100);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
-        save(b.view, "button-highway-later");
+        save(b.view, "button-chosen-later");
         assertEquals(56, b.view.getMeasuredWidth());
-        b.update(false, null, false);
+        b.update(false, names, 1, 0, false);
         assertNull(b.view);
     }
 

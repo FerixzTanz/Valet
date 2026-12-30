@@ -2,7 +2,7 @@
 
 An app for the Zeekr 7X head unit that looks after four things:
 
-- **Drive presets.** Daily (Eco, regen High, steering Comfort) each time you get in. Highway (Eco, regen Low, steering Sport) with one tap, for one drive. The floating button taps to switch; press and hold to move it, and it snaps to the nearer edge.
+- **Drive profiles.** Up to three, each setting drive mode, regen and steering. Your default is applied in P each time you get in; any profile you pick lasts for that drive. The floating button fans the profiles out — press and slide onto one. Daily (Eco, regen High, Comfort steering) and Highway (Eco, regen Low, Sport steering) are set up to begin with.
 - **Sentry away from home.** On when you shift to P, unless the car is home. If the position is unclear, it turns on.
 - **Left open alert.** Doors and trunk. When you walk away from one, the outside speaker chimes slowly until it is
   closed, for one minute at most. It starts when your door has stood open for 8 seconds, another door for 20 or the
@@ -10,36 +10,33 @@ An app for the Zeekr 7X head unit that looks after four things:
   it off. Whether the car is locked plays no part. As you open your door to leave, a voice names what has been open for a while. No words outside.
 - **Rear climate follows the back seats.** On when any back seat is taken, off a minute after all are empty.
 
-Experimental, for one car (right-hand drive, software 2.3). Nothing here has been proven on that car until its setup
-check has passed there.
+Experimental, for one car (right-hand drive, software 2.3). The car settings are baked in for that software; if the car
+reports a different version, the drive features pause until you confirm them.
 
 ## Security
 
 - **No internet permission**, so the app cannot send anything anywhere. Updates are installed by hand.
 - Location is the only sensitive permission. Home is stored on the head unit only, is never logged, and can be deleted.
 - No Zeekr account, no cloud.
-- Five car settings can be changed, each to a fixed list of values: drive mode, regen, steering, sentry, rear climate
-  (`core/Target.java`). `CarLink.write` refuses anything else.
+- Six car settings can be changed, each to a fixed list of values: drive mode, regen, steering (level and feel), sentry,
+  rear climate (`core/Target.java`). `CarLink.write` refuses anything else.
 - Every change is read back. If the car does not follow after three tries, Valet says so.
 - Automatic changes to drive settings and sentry happen only in P. Switching while driving needs your tap, and waits
   until you are not braking or turning; regen also waits for a light foot on the accelerator.
 
 ## First-time setup
 
-Park, open Valet and allow location. Every feature stays off until its check has passed.
+Park, open Valet and allow location. The drive values are baked in for software 2.3, so there is nothing to record.
 
-1. **Drive presets.** Choose Eco, Comfort, regen Low and regen High in the car's menu, one at a time, tapping Record
-   after each. Then run both tests and confirm what the car's menu shows.
-2. **Steering.** Under Drive presets, run the test and confirm what the car's menu shows. Until then presets leave steering alone.
-3. **Sentry.** Park at home, tap *Save this place as home*, then run the test. There is no address to type.
-4. **Left open.** Open and close each door and the trunk once. Play both sounds.
-5. **Rear climate.** Press on a back seat until it reads Taken, let go, then run the test and feel for air in the back.
-6. **Report.** Save or photograph it.
+1. **Profiles.** Daily and Highway are ready to use. On the **Profiles** tab, edit them or add a third (up to three),
+   rename them, and set which one is applied when you get in.
+2. **Sentry.** Park at home and tap *Save this place as home*. There is no address to type.
+3. **Left open and rear climate.** Nothing to set up; switch them on under **Today**.
+4. **Floating button.** Switch it on under **Today** and allow Valet to show over other apps. To place it, tap
+   *Reposition* on the Profiles tab, then drag it to an edge.
 
-Then switch the features on under **Today**. After a car software update, drive presets pause until step 1 is repeated.
-
-Not certain yet: whether the head unit starts Valet by itself after a full restart. If the features seem quiet, open
-Valet once.
+Then switch the features on under **Today**. After a car software update, the drive features pause and Today shows a
+banner; check a profile applies correctly in Park, then tap to trust the new version.
 
 ## Build
 

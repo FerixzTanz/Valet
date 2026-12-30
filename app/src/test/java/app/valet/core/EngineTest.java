@@ -27,9 +27,9 @@ public class EngineTest {
     @Test
     public void gettingInSetsDailyDriveModeFirst() {
         sitDown();
-        assertEquals(Arrays.asList("DRIVE_MODE=22010101@P", "REGEN=20020503@P"), f.writes);
+        assertEquals(Arrays.asList("DRIVE_MODE=22010101@P", "REGEN=20020503@P", "STEERING_LEVEL=20070803@P"), f.writes);
         assertTrue(f.said.isEmpty());
-        assertEquals(Preset.DAILY, f.setup.current(f.engine.state));
+        assertEquals(0, f.engine.currentIndex());
     }
 
     @Test
@@ -67,19 +67,19 @@ public class EngineTest {
     }
 
     @Test
-    public void highwayLastsForOneDrive() {
+    public void aChosenProfileLastsForOneDrive() {
         sitDown();
-        f.engine.choose(Preset.HIGHWAY, true);
+        f.engine.apply(1, true);
         f.run(8);
-        assertEquals(Preset.HIGHWAY, f.setup.current(f.engine.state));
+        assertEquals(1, f.engine.currentIndex());
         f.raw.put(Sig.IGNITION, Sig.IGNITION_DRIVING);
         f.run(8);
-        assertEquals("becoming ready must not undo it", Preset.HIGHWAY, f.setup.current(f.engine.state));
+        assertEquals("becoming ready must not undo it", 1, f.engine.currentIndex());
         f.seat(false);
         f.run(10);
         f.seat(true);
         f.run(10);
-        assertEquals(Preset.DAILY, f.setup.current(f.engine.state));
+        assertEquals("the default is back next drive", 0, f.engine.currentIndex());
     }
 
     @Test
@@ -89,7 +89,7 @@ public class EngineTest {
         f.seat(true);
         f.run(20);
         assertEquals("three tries, no more", 3, f.writes.size());
-        assertEquals(Collections.singletonList(Say.DAILY_FAILED), f.said);
+        assertEquals(Collections.singletonList(Say.PROFILE_FAILED), f.said);
     }
 
     @Test
@@ -101,17 +101,17 @@ public class EngineTest {
         assertTrue(f.writes.isEmpty());
         f.raw.put(Sig.DRIVE_MODE, 0x22010102);
         f.run(10);
-        assertEquals("set as soon as the car answers", Preset.DAILY, f.setup.current(f.engine.state));
+        assertEquals("set as soon as the car answers", 0, f.engine.currentIndex());
     }
 
     @Test
     public void newCarSoftwarePausesPresets() {
         f.setup = new Setup(f, "2.4");
-        f.engine = new Engine(f.setup, f, f);
+        f.engine = new Engine(f.setup, f.profiles, f, f);
         sitDown();
         assertTrue(f.writes.isEmpty());
-        assertFalse(f.setup.ready(Setup.Feature.PRESETS));
-        assertFalse(f.setup.ready(Setup.Feature.SWITCH));
+        assertFalse(f.setup.ready(Setup.Feature.DRIVE_ENTRY));
+        assertFalse(f.setup.ready(Setup.Feature.BUTTON));
         assertTrue("the others do not depend on it", f.setup.active(Setup.Feature.SENTRY));
     }
 
@@ -124,7 +124,7 @@ public class EngineTest {
         f.drive(25);
         f.raw.put(Sig.BRAKE, 1);
         f.run(1);
-        f.engine.toggle();
+        f.engine.apply(1, true);
         f.run(3);
         assertTrue("not while braking", f.writes.isEmpty());
         f.raw.put(Sig.BRAKE, 0);
@@ -137,7 +137,7 @@ public class EngineTest {
         assertTrue("not with the foot off the accelerator", f.writes.isEmpty());
         f.raw.put(Sig.THROTTLE, 12f);
         f.run(4);
-        assertEquals(Collections.singletonList("REGEN=20020501@moving"), f.writes);
+        assertEquals(Arrays.asList("REGEN=20020501@moving", "STEERING_LEVEL=20070801@moving"), f.writes);
         assertTrue("success is not announced", f.said.isEmpty());
     }
 
@@ -148,7 +148,7 @@ public class EngineTest {
         f.drive(25);
         f.raw.put(Sig.STEERING, 255f);
         f.run(1);
-        f.engine.toggle();
+        f.engine.apply(1, true);
         f.run(20);
         assertTrue("unknown is not calm", f.writes.isEmpty());
         assertEquals(Collections.singletonList(Say.NOT_CALM), f.said);
@@ -158,10 +158,10 @@ public class EngineTest {
     public void appButtonsWriteNothingWhileMovingUnlessTheSwitchIsOn() {
         sitDown();
         f.writes.clear();
-        f.setup.want(Setup.Feature.SWITCH, false);
+        f.setup.want(Setup.Feature.BUTTON, false);
         f.drive(25);
         f.run(1);
-        f.engine.choose(Preset.HIGHWAY, false);
+        f.engine.apply(1, false);
         f.run(5);
         assertTrue(f.writes.isEmpty());
     }
@@ -438,27 +438,14 @@ public class EngineTest {
         assertEquals(0, f.chimes);
     }
 
-    @Test
-    public void aReadingStuckOnOpenIsNotAnnounced() {
-        f.prefs.remove("saw.REAR_LEFT_DOOR.no");
-        f.engine.state.set(Sig.REAR_LEFT_DOOR, 1);
-        f.raw.put(Sig.REAR_LEFT_DOOR, 1);
-        parkedInTheSeat();
-        f.run(25);
-        getOut();
-        f.run(60);
-        assertTrue(f.said.isEmpty());
-        assertEquals(0, f.chimes);
-    }
-
-    // ------------------------------------------------------------ setup
+    // ------------------------------------------------------------ profiles and guards
 
     @Test
-    public void nothingRunsBeforeItsCheck() {
+    public void nothingAutomaticUntilAFeatureIsOn() {
         Fake raw = new Fake();
+        assertFalse("sentry needs a home first", raw.setup.want(Setup.Feature.SENTRY, true));
         for (Setup.Feature x : Setup.Feature.values()) {
-            assertFalse(raw.setup.want(x, true));
-            assertFalse(raw.setup.active(x));
+            assertFalse(x.toString(), raw.setup.active(x));
         }
         raw.run(6);
         raw.seat(true);
@@ -467,77 +454,29 @@ public class EngineTest {
         raw.run(10);
         raw.park();
         raw.run(10);
-        assertTrue(raw.writes.isEmpty());
+        assertTrue(raw.writes.toString(), raw.writes.isEmpty());
         assertTrue(raw.said.isEmpty());
     }
 
     @Test
-    public void recordingRefusesUnknownAndRepeatedCodes() {
-        Fake n = new Fake();
-        n.raw.put(Sig.DRIVE_MODE, 0x22010109);
-        assertTrue(n.engine.record(Setup.Code.ECO).contains("does not know"));
-        assertNull(n.setup.code(Setup.Code.ECO));
-        n.raw.put(Sig.DRIVE_MODE, 0x22010101);
-        assertNull(n.engine.record(Setup.Code.ECO));
-        assertTrue(n.engine.record(Setup.Code.COMFORT).contains("same as Eco"));
-        n.raw.put(Sig.REGEN, null);
-        assertTrue(n.engine.record(Setup.Code.REGEN_LOW).contains("did not answer"));
-    }
-
-    @Test
-    public void testsPutTheSettingBack() {
-        Fake n = new Fake();
-        n.run(1);
-        n.engine.testSentry();
-        n.run(10);
-        assertEquals(Arrays.asList("SENTRY=1@P", "SENTRY=0@P"), n.writes);
-        assertTrue(n.setup.passed(Setup.Check.SENTRY_TEST));
-    }
-
-    @Test
-    public void steeringJoinsThePresetsOnlyAfterTheDriverConfirmed() {
-        f.run(1);
-        f.engine.testSteering();
-        f.run(5);
-        assertEquals(0x20070801, f.raw.get(Sig.STEERING_LEVEL));
-        assertNull(f.setup.steering());
-        f.engine.steeringSeen(true);
-        f.run(5);
-        assertEquals("put back", 0x20070802, f.raw.get(Sig.STEERING_LEVEL));
-        assertEquals(Target.STEERING_LEVEL, f.setup.steering());
-        f.engine.choose(Preset.HIGHWAY, true);
+    public void applyingAProfileSetsDriveRegenAndSteering() {
+        sitDown();
+        f.writes.clear();
+        f.engine.apply(1, true);
         f.run(8);
+        assertEquals(1, f.engine.currentIndex());
+        assertEquals(0x20020501, f.raw.get(Sig.REGEN));
         assertEquals(0x20070801, f.raw.get(Sig.STEERING_LEVEL));
-        assertEquals(Preset.HIGHWAY, f.setup.current(f.engine.state));
-        f.engine.toggle();
+        assertTrue("success is silent", f.said.isEmpty());
+    }
+
+    @Test
+    public void anUnknownSlotDoesNothing() {
+        sitDown();
+        f.writes.clear();
+        f.engine.apply(5, true);
         f.run(8);
-        assertEquals(0x20070803, f.raw.get(Sig.STEERING_LEVEL));
-        assertEquals(Preset.DAILY, f.setup.current(f.engine.state));
-        assertNull("not after a car update", new Setup(f, "2.4").steering());
-    }
-
-    @Test
-    public void steeringFallsBackToTheOtherSetting() {
-        f.levelIgnored = true;
-        f.run(1);
-        f.engine.testSteering();
-        f.run(10);
-        f.engine.steeringSeen(true);
-        assertEquals(Target.STEERING_FEEL, f.setup.steering());
-    }
-
-    @Test
-    public void climateTestStaysOnLongEnoughToFeelAndNeedsTheDriversWord() {
-        Fake n = new Fake();
-        n.raw.put(Sig.IGNITION, Sig.IGNITION_ON);
-        n.run(1);
-        n.engine.testClimate(n.now);
-        n.run(25);
-        assertEquals(1, n.raw.get(Sig.REAR_CLIMATE));
-        assertFalse(n.setup.passed(Setup.Check.CLIMATE_BLOWS));
-        n.run(15);
-        assertEquals(0, n.raw.get(Sig.REAR_CLIMATE));
-        n.engine.climateFelt(true);
-        assertTrue(n.setup.passed(Setup.Check.CLIMATE_BLOWS));
+        assertTrue(f.writes.isEmpty());
+        assertTrue(f.said.isEmpty());
     }
 }

@@ -27,7 +27,6 @@ final class LeftOpen {
     private static final long SEATED_GRACE_MS = 3_000;
     private static final long AWAKE_MS = 30_000;
 
-    private final Setup setup;
     private final Out out;
 
     private final Map<OpenItem, Boolean> last = new EnumMap<>(OpenItem.class);
@@ -44,8 +43,7 @@ final class LeftOpen {
     private long ringUntil = -1;
     private long nextChime;
 
-    LeftOpen(Setup setup, Out out) {
-        this.setup = setup;
+    LeftOpen(Out out) {
         this.out = out;
     }
 
@@ -186,11 +184,11 @@ final class LeftOpen {
         ringUntil = -1;
     }
 
-    /** Only things whose reading has been seen both open and closed on this car. */
+    /***/
     private List<OpenItem> open(CarState s) {
         List<OpenItem> list = new ArrayList<>();
         for (OpenItem item : OpenItem.values()) {
-            if (setup.proven(item.name()) && Boolean.TRUE.equals(item.open(s))) {
+            if (Boolean.TRUE.equals(item.open(s))) {
                 list.add(item);
             }
         }

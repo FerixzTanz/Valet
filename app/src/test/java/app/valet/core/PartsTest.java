@@ -67,18 +67,58 @@ public class PartsTest {
         assertEquals(PositionTrack.Place.UNCLEAR, poor.place(1.3, 103.8, 300));
     }
 
-    @Test
-    public void theScanListsWhatMovedAndCameBack() {
-        int[][] shots = {{0, 5, 7}, {1, 5, 8}, {0, 5, 9}};
-        List<Map<String, Integer>> list = new ArrayList<>();
-        for (int[] s : shots) {
-            Map<String, Integer> m = new HashMap<>();
-            m.put("power", s[0]);
-            m.put("still", s[1]);
-            m.put("clock", s[2]);
-            list.add(m);
+    private static final class Mem implements Store {
+        final Map<String, String> m = new HashMap<>();
+
+        @Override
+        public String get(String key) {
+            return m.get(key);
         }
-        assertEquals(Collections.singletonList("power: 0, 1"), SnapshotDiff.switched(list));
+
+        @Override
+        public void put(String key, String value) {
+            if (value == null) {
+                m.remove(key);
+            } else {
+                m.put(key, value);
+            }
+        }
+    }
+
+    @Test
+    public void profilesSeedTwoAndKeepUpToThreeWithADefault() {
+        Profiles p = new Profiles(new Mem());
+        assertEquals(2, p.count());
+        assertEquals("Daily", p.get(0).name);
+        assertEquals("Highway", p.get(1).name);
+        assertEquals(0, p.defaultIndex());
+        assertEquals(Profile.Regen.HIGH, p.get(0).regen);
+        assertEquals(Profile.Steer.SPORT, p.get(1).steer);
+        assertTrue(p.add());
+        assertEquals(3, p.count());
+        assertFalse("three at most", p.add());
+        p.setDefault(2);
+        assertEquals(2, p.defaultIndex());
+        p.set(0, p.get(0).withName("Town").withDrive(Profile.Drive.COMFORT));
+        assertEquals("Town", p.get(0).name);
+        assertEquals(Profile.Drive.COMFORT, p.get(0).drive);
+        assertTrue(p.remove(2));
+        assertEquals(2, p.count());
+        assertEquals("the default fell back", 0, p.defaultIndex());
+        assertFalse("never below one", p.remove(0) && p.remove(0));
+    }
+
+    @Test
+    public void everyProfileOnlyHoldsAllowedCodes() {
+        for (Profile.Drive d : Profile.Drive.values()) {
+            assertTrue(Target.DRIVE_MODE.allows(d.code));
+        }
+        for (Profile.Regen g : Profile.Regen.values()) {
+            assertTrue(Target.REGEN.allows(g.code));
+        }
+        for (Profile.Steer st : Profile.Steer.values()) {
+            assertTrue(Target.STEERING_LEVEL.allows(st.code));
+        }
     }
 
     @Test

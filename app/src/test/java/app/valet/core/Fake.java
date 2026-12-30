@@ -19,7 +19,8 @@ final class Fake implements CarPort, Out, Store {
     boolean levelIgnored;
     long now = 1_000_000;
     Setup setup = new Setup(this, "2.3");
-    Engine engine = new Engine(setup, this, this);
+    Profiles profiles = new Profiles(this);
+    Engine engine = new Engine(setup, profiles, this, this);
 
     Fake() {
         raw.put(Sig.GEAR, Sig.GEAR_P);
@@ -42,22 +43,8 @@ final class Fake implements CarPort, Out, Store {
         raw.put(Sig.STEERING_FEEL, 0x22030902);
     }
 
-    /** Everything recorded, tested and switched on. */
+    /** Home saved and every feature switched on. Profiles are seeded by {@link Profiles}. */
     Fake ready() {
-        put("code.version", "2.3");
-        code(Setup.Code.ECO, 0x22010101);
-        code(Setup.Code.COMFORT, 0x22010102);
-        code(Setup.Code.REGEN_LOW, 0x20020501);
-        code(Setup.Code.REGEN_HIGH, 0x20020503);
-        for (Setup.Check c : Setup.Check.values()) {
-            setup.pass(c, true);
-        }
-        for (OpenItem i : OpenItem.values()) {
-            setup.learn(i.name(), true);
-            setup.learn(i.name(), false);
-        }
-        setup.learn(Setup.REAR, true);
-        setup.learn(Setup.REAR, false);
         setup.saveHome(1.3000, 103.8000);
         for (Setup.Feature f : Setup.Feature.values()) {
             if (!setup.want(f, true)) {
@@ -65,10 +52,6 @@ final class Fake implements CarPort, Out, Store {
             }
         }
         return this;
-    }
-
-    private void code(Setup.Code c, int v) {
-        put("code." + c, String.valueOf(v));
     }
 
     void seat(boolean taken) {
