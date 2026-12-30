@@ -6,7 +6,9 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.Point;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -48,6 +50,7 @@ final class FloatingButton {
     private WindowManager.LayoutParams params;
     private FrameLayout fan;
     private final List<TextView> chips = new ArrayList<>();
+    private int[][] fanPoints;
 
     private List<String> names = new ArrayList<>();
     private int current = -1;
@@ -131,13 +134,13 @@ final class FloatingButton {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        DisplayMetrics screen = context.getResources().getDisplayMetrics();
+        Point screen = realScreen();
         // Same resting place as Veil's moon: bottom-right, clear of the edges.
-        int defX = screen.widthPixels - size - dp(24);
-        int defY = screen.heightPixels - size - dp(96);
-        circleX = Dock.clamp(place.getInt("x", defX), 0, screen.widthPixels - size);
+        int defX = screen.x - size - dp(24);
+        int defY = screen.y - size - dp(96);
+        circleX = Dock.clamp(place.getInt("x", defX), 0, screen.x - size);
         params.x = circleX;
-        params.y = Dock.clamp(place.getInt("y", defY), 0, screen.heightPixels - size);
+        params.y = Dock.clamp(place.getInt("y", defY), 0, screen.y - size);
         touch(box);
         try {
             windows.addView(box, params);
@@ -159,7 +162,7 @@ final class FloatingButton {
     void showBadge(String text) {
         badge.setText(text);
         badge.setVisibility(View.VISIBLE);
-        boolean right = circleX + size() / 2 < context.getResources().getDisplayMetrics().widthPixels / 2;
+        boolean right = circleX + size() / 2 < realScreen().x / 2;
         view.removeView(badge);
         view.addView(badge, right ? 1 : 0, badgeParams(right));
         badge.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
@@ -182,12 +185,7 @@ final class FloatingButton {
     }
 
     private int reach() {
-        return Math.round(size() * 1.9f);
-    }
-
-    private boolean dockedRight() {
-        DisplayMetrics screen = context.getResources().getDisplayMetrics();
-        return circleX + size() / 2 >= screen.widthPixels / 2;
+        return Math.round(size() * 2.2f);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -215,15 +213,15 @@ final class FloatingButton {
                     float dx = e.getRawX() - down[0];
                     float dy = e.getRawY() - down[1];
                     if (moveArmed) {
-                        DisplayMetrics screen = context.getResources().getDisplayMetrics();
-                        params.x = Dock.clamp(from[0] + (int) dx, 0, screen.widthPixels - size());
-                        params.y = Dock.clamp(from[1] + (int) dy, 0, screen.heightPixels - size());
+                        Point screen = realScreen();
+                        params.x = Dock.clamp(from[0] + (int) dx, 0, screen.x - size());
+                        params.y = Dock.clamp(from[1] + (int) dy, 0, screen.y - size());
                         circleX = params.x;
                         windows.updateViewLayout(self, params);
-                    } else if (Math.hypot(dx, dy) > slop) {
+                    } else if (fanPoints != null && Math.hypot(dx, dy) > slop) {
                         moved[0] = true;
-                        selected[0] = Fan.pick(centreX(), centreY(), (int) e.getRawX(), (int) e.getRawY(),
-                                names.size(), dockedRight(), reach(), size());
+                        selected[0] = Fan.pick(fanPoints, centreX(), centreY(),
+                                (int) e.getRawX(), (int) e.getRawY(), dp(66), Math.round(size() * 0.7f));
                         highlight(selected[0]);
                     }
                     return true;
@@ -249,12 +247,29 @@ final class FloatingButton {
 
     /** Drop it where it lies, only kept on screen — no edge snap, like Veil's moon. */
     private void settle() {
-        DisplayMetrics screen = context.getResources().getDisplayMetrics();
-        circleX = Dock.clamp(params.x, 0, screen.widthPixels - size());
+        Point screen = realScreen();
+        circleX = Dock.clamp(params.x, 0, screen.x - size());
         params.x = circleX;
-        params.y = Dock.clamp(params.y, 0, screen.heightPixels - size());
+        params.y = Dock.clamp(params.y, 0, screen.y - size());
         windows.updateViewLayout(view, params);
         place.edit().putInt("x", circleX).putInt("y", params.y).apply();
+    }
+
+    /** The whole panel, not the app's content area, so the button can sit flush to the real edges like Veil's moon. */
+    private Point realScreen() {
+        Point p = new Point();
+        try {
+            windows.getDefaultDisplay().getRealSize(p);
+        } catch (RuntimeException e) {
+            p.x = 0;
+            p.y = 0;
+        }
+        if (p.x <= 0 || p.y <= 0) {
+            DisplayMetrics dm = context.getResources().getDisplayMetrics();
+            p.x = dm.widthPixels;
+            p.y = dm.heightPixels;
+        }
+        return p;
     }
 
     private int centreX() {
@@ -267,26 +282,29 @@ final class FloatingButton {
 
     // ---------------------------------------------------------------- the fan
 
+    private static final int CHIP_HALF_W_DP = 70;
+    private static final int CHIP_HALF_H_DP = 25;
+
     private void openFan() {
         closeFan();
         if (names.isEmpty()) {
             return;
         }
+        Point screen = realScreen();
+        fanPoints = Fan.points(centreX(), centreY(), screen.x, screen.y, names.size(),
+                reach(), dp(CHIP_HALF_W_DP), dp(CHIP_HALF_H_DP), dp(8));
         fan = new FrameLayout(context);
         chips.clear();
-        int[][] off = Fan.offsets(names.size(), dockedRight(), reach());
-        int chip = dp(120);
-        for (int i = 0; i < names.size() && i < off.length; i++) {
+        for (int i = 0; i < names.size() && i < fanPoints.length; i++) {
             TextView t = new TextView(context);
             t.setText(names.get(i));
             t.setTextAppearance(R.style.TextAppearance_Valet_Row);
-            t.setTextColor(context.getColor(R.color.text_primary));
             t.setGravity(Gravity.CENTER);
-            t.setBackgroundResource(R.drawable.bg_button_badge);
-            t.setPadding(dp(14), dp(12), dp(14), dp(12));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(chip, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = centreX() + off[i][0] - chip / 2;
-            lp.topMargin = centreY() + off[i][1] - dp(22);
+            t.setPadding(dp(18), dp(13), dp(18), dp(13));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(2 * CHIP_HALF_W_DP),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = fanPoints[i][0] - dp(CHIP_HALF_W_DP);
+            lp.topMargin = fanPoints[i][1] - dp(CHIP_HALF_H_DP);
             fan.addView(t, lp);
             chips.add(t);
         }
@@ -299,19 +317,36 @@ final class FloatingButton {
         lp.gravity = Gravity.TOP | Gravity.START;
         try {
             windows.addView(fan, lp);
+            highlight(-1);
         } catch (RuntimeException e) {
             Log.w("Valet", "fan: " + e);
             fan = null;
+            fanPoints = null;
         }
     }
 
+    /** Orange = the profile the car is on now; the chip under the finger grows and fills to show it will be set. */
     private void highlight(int sel) {
+        int energy = context.getColor(R.color.energy);
         for (int i = 0; i < chips.size(); i++) {
             TextView t = chips.get(i);
-            boolean on = i == sel;
-            t.setBackgroundResource(on ? R.drawable.bg_button : R.drawable.bg_button_badge);
-            t.setTextColor(on ? Color.WHITE : context.getColor(R.color.text_primary));
-            t.setTypeface(Typeface.DEFAULT, on ? Typeface.BOLD : Typeface.NORMAL);
+            boolean under = i == sel;
+            boolean cur = i == current;
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(dp(12));
+            if (under) {
+                g.setColor(energy);
+                g.setStroke(dp(2), energy);
+                t.setTextColor(Color.WHITE);
+            } else {
+                g.setColor(context.getColor(R.color.overlay_button));
+                g.setStroke(dp(cur ? 2 : 1), cur ? energy : context.getColor(R.color.line));
+                t.setTextColor(cur ? energy : context.getColor(R.color.text_primary));
+            }
+            t.setBackground(g);
+            t.setTypeface(Typeface.DEFAULT, under || cur ? Typeface.BOLD : Typeface.NORMAL);
+            t.setScaleX(under ? 1.12f : 1f);
+            t.setScaleY(under ? 1.12f : 1f);
         }
     }
 
@@ -323,6 +358,7 @@ final class FloatingButton {
                 Log.w("Valet", "fan: " + e);
             }
             fan = null;
+            fanPoints = null;
             chips.clear();
         }
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2-alpha
+
+- The button now measures the whole panel, not the app's content area, so it can sit flush against the bottom edge like
+  Veil's moon instead of stopping short.
+- The profile fan now opens on an arc that always points into the screen and rotates near a corner, so every profile
+  stays on screen. Fixes the case where the second (and third) profile fell off the bottom and never appeared.
+- The fan is easier to read: larger chips, and the profile the car is on now is highlighted the moment you press, so
+  you can see where you are before you slide.
+
 ## 0.4.1-alpha
 
 - The floating button now matches Veil's exactly: it starts bottom-right like the moon, and when you reposition it, it
