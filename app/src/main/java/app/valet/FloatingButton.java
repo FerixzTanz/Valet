@@ -31,7 +31,7 @@ import java.util.List;
 /**
  * The profile button over other apps, drawn like Veil's moon. Press and the profiles fan out towards the screen; slide
  * onto one and let go to apply it; let go on the button to cancel. Grey on the default profile, orange otherwise. To
- * move it, the app calls {@link #armMove()}, then the next drag repositions it and it snaps to the nearer edge.
+ * move it, the app calls {@link #armMove()}, then the next drag repositions it and it stays where you drop it.
  */
 final class FloatingButton {
     private static final long BADGE_MS = 1_500;
@@ -185,7 +185,7 @@ final class FloatingButton {
     }
 
     private int reach() {
-        return Math.round(size() * 2.2f);
+        return Math.round(size() * 2.4f);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -282,8 +282,9 @@ final class FloatingButton {
 
     // ---------------------------------------------------------------- the fan
 
-    private static final int CHIP_HALF_W_DP = 70;
-    private static final int CHIP_HALF_H_DP = 25;
+    // Roughly half a chip, only to keep the arc's clamp off the very edge; real chips are measured and centred.
+    private static final int CHIP_HALF_W_DP = 58;
+    private static final int CHIP_HALF_H_DP = 26;
 
     private void openFan() {
         closeFan();
@@ -294,17 +295,22 @@ final class FloatingButton {
         fanPoints = Fan.points(centreX(), centreY(), screen.x, screen.y, names.size(),
                 reach(), dp(CHIP_HALF_W_DP), dp(CHIP_HALF_H_DP), dp(8));
         fan = new FrameLayout(context);
+        // A soft dim so the chips read as one menu above the car's screen, not labels loose over it.
+        fan.setBackgroundColor(0x4D000000);
         chips.clear();
         for (int i = 0; i < names.size() && i < fanPoints.length; i++) {
             TextView t = new TextView(context);
             t.setText(names.get(i));
             t.setTextAppearance(R.style.TextAppearance_Valet_Row);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(18), dp(13), dp(18), dp(13));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(2 * CHIP_HALF_W_DP),
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = fanPoints[i][0] - dp(CHIP_HALF_W_DP);
-            lp.topMargin = fanPoints[i][1] - dp(CHIP_HALF_H_DP);
+            t.setPadding(dp(20), dp(13), dp(20), dp(13));
+            t.setElevation(dp(6));
+            // Measure so each chip is its own width and sits centred on its arc point — no fixed width to overlap.
+            t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = fanPoints[i][0] - t.getMeasuredWidth() / 2;
+            lp.topMargin = fanPoints[i][1] - t.getMeasuredHeight() / 2;
             fan.addView(t, lp);
             chips.add(t);
         }
@@ -333,15 +339,15 @@ final class FloatingButton {
             boolean under = i == sel;
             boolean cur = i == current;
             GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dp(12));
+            g.setCornerRadius(dp(14));
             if (under) {
                 g.setColor(energy);
                 g.setStroke(dp(2), energy);
                 t.setTextColor(Color.WHITE);
             } else {
-                g.setColor(context.getColor(R.color.overlay_button));
-                g.setStroke(dp(cur ? 2 : 1), cur ? energy : context.getColor(R.color.line));
-                t.setTextColor(cur ? energy : context.getColor(R.color.text_primary));
+                g.setColor(0xFFECEDEF); // solid, so nothing behind the chip shows through
+                g.setStroke(dp(cur ? 2 : 1), cur ? energy : 0x33000000);
+                t.setTextColor(cur ? energy : 0xFF1A1D21);
             }
             t.setBackground(g);
             t.setTypeface(Typeface.DEFAULT, under || cur ? Typeface.BOLD : Typeface.NORMAL);

@@ -266,7 +266,7 @@ public class MainActivity extends AppCompatActivity {
                 render(true);
             }));
         }
-        card("Move the button", "Tap, then drag the floating button where you want it. It snaps to the nearer edge.",
+        card("Move the button", "Tap, then drag the floating button where you want it. It stays where you drop it.",
                 action("Reposition", setup.active(Setup.Feature.BUTTON) && Settings.canDrawOverlays(this), s::repositionButton));
     }
 

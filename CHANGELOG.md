@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3-alpha
+
+- The fan no longer overlaps itself. Chips were drawn at a fixed width wider than the gap between them, so they ran into
+  each other; each chip is now sized to its own name and centred on its spot.
+- The chips are solid instead of see-through, raised with a slight shadow, and the screen behind the fan dims a little
+  while it's open, so it reads as one menu over the car's display rather than labels scattered across it.
+- Fixed the stale "it snaps to the nearer edge" line under *Move the button* — the button has stayed where you drop it
+  since 0.4.1.
+
 ## 0.4.2-alpha
 
 - The button now measures the whole panel, not the app's content area, so it can sit flush against the bottom edge like
