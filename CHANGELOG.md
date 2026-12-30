@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4-alpha
+
+- The floating button no longer fans the profiles out on a press-and-slide. Tap it and a horizontal bar of profiles
+  opens just above it (the one the car is on is filled orange); tap a profile to set it, or tap anywhere else to close.
+  Simpler to hit, and nothing overlaps.
+- The left-open chime for the driver's own door now sounds after 6 seconds of sitting open, down from 8.
+
 ## 0.4.3-alpha
 
 - The fan no longer overlaps itself. Chips were drawn at a fixed width wider than the gap between them, so they ran into

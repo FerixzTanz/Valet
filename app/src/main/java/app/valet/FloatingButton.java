@@ -29,9 +29,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The profile button over other apps, drawn like Veil's moon. Press and the profiles fan out towards the screen; slide
- * onto one and let go to apply it; let go on the button to cancel. Grey on the default profile, orange otherwise. To
- * move it, the app calls {@link #armMove()}, then the next drag repositions it and it stays where you drop it.
+ * The profile button over other apps, drawn like Veil's moon. Tap it and a horizontal bar of profiles opens just above
+ * it; tap a profile to apply it, or tap anywhere else to close. Grey on the default profile, orange otherwise. To move
+ * it, the app calls {@link #armMove()}, then the next drag repositions it and it stays where you drop it.
  */
 final class FloatingButton {
     private static final long BADGE_MS = 1_500;
@@ -48,9 +48,8 @@ final class FloatingButton {
     private ImageView icon;
     private TextView badge;
     private WindowManager.LayoutParams params;
-    private FrameLayout fan;
-    private final List<TextView> chips = new ArrayList<>();
-    private int[][] fanPoints;
+    private FrameLayout bar;
+    private final List<TextView> pills = new ArrayList<>();
 
     private List<String> names = new ArrayList<>();
     private int current = -1;
@@ -102,7 +101,7 @@ final class FloatingButton {
 
     void hide() {
         main.removeCallbacks(hideBadge);
-        closeFan();
+        closeBar();
         if (view != null) {
             try {
                 windows.removeView(view);
@@ -184,17 +183,12 @@ final class FloatingButton {
         return context.getResources().getDimensionPixelSize(R.dimen.button_size);
     }
 
-    private int reach() {
-        return Math.round(size() * 2.4f);
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     private void touch(View v) {
         int slop = ViewConfiguration.get(context).getScaledTouchSlop();
         float[] down = new float[2];
         int[] from = new int[2];
         boolean[] moved = new boolean[1];
-        int[] selected = {-1};
         v.setOnTouchListener((self, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -203,11 +197,7 @@ final class FloatingButton {
                     from[0] = params.x;
                     from[1] = params.y;
                     moved[0] = false;
-                    selected[0] = -1;
                     hideBadge();
-                    if (!moveArmed) {
-                        openFan();
-                    }
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     float dx = e.getRawX() - down[0];
@@ -218,11 +208,8 @@ final class FloatingButton {
                         params.y = Dock.clamp(from[1] + (int) dy, 0, screen.y - size());
                         circleX = params.x;
                         windows.updateViewLayout(self, params);
-                    } else if (fanPoints != null && Math.hypot(dx, dy) > slop) {
+                    } else if (Math.hypot(dx, dy) > slop) {
                         moved[0] = true;
-                        selected[0] = Fan.pick(fanPoints, centreX(), centreY(),
-                                (int) e.getRawX(), (int) e.getRawY(), dp(66), Math.round(size() * 0.7f));
-                        highlight(selected[0]);
                     }
                     return true;
                 }
@@ -232,11 +219,8 @@ final class FloatingButton {
                         moveArmed = false;
                         self.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
                         settle();
-                    } else {
-                        closeFan();
-                        if (e.getActionMasked() == MotionEvent.ACTION_UP && selected[0] >= 0) {
-                            onPick.onPick(selected[0]);
-                        }
+                    } else if (e.getActionMasked() == MotionEvent.ACTION_UP && !moved[0]) {
+                        toggleBar();
                     }
                     return true;
                 default:
@@ -276,96 +260,107 @@ final class FloatingButton {
         return circleX + size() / 2;
     }
 
-    private int centreY() {
-        return params.y + size() / 2;
+    // ------------------------------------------------------------- the profile bar
+
+    private void toggleBar() {
+        if (bar != null) {
+            closeBar();
+        } else {
+            openBar();
+        }
     }
 
-    // ---------------------------------------------------------------- the fan
-
-    // Roughly half a chip, only to keep the arc's clamp off the very edge; real chips are measured and centred.
-    private static final int CHIP_HALF_W_DP = 58;
-    private static final int CHIP_HALF_H_DP = 26;
-
-    private void openFan() {
-        closeFan();
+    /** A horizontal row of profiles just above the button: tap one to set it, tap anywhere else to close. */
+    private void openBar() {
+        closeBar();
         if (names.isEmpty()) {
             return;
         }
-        Point screen = realScreen();
-        fanPoints = Fan.points(centreX(), centreY(), screen.x, screen.y, names.size(),
-                reach(), dp(CHIP_HALF_W_DP), dp(CHIP_HALF_H_DP), dp(8));
-        fan = new FrameLayout(context);
-        // A soft dim so the chips read as one menu above the car's screen, not labels loose over it.
-        fan.setBackgroundColor(0x4D000000);
-        chips.clear();
-        for (int i = 0; i < names.size() && i < fanPoints.length; i++) {
-            TextView t = new TextView(context);
-            t.setText(names.get(i));
-            t.setTextAppearance(R.style.TextAppearance_Valet_Row);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(20), dp(13), dp(20), dp(13));
-            t.setElevation(dp(6));
-            // Measure so each chip is its own width and sits centred on its arc point — no fixed width to overlap.
-            t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+        int energy = context.getColor(R.color.energy);
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setClickable(true); // a tap on the bar itself must not fall through and close it
+        row.setPadding(dp(8), dp(8), dp(8), dp(8));
+        row.setElevation(dp(10));
+        GradientDrawable panel = new GradientDrawable();
+        panel.setCornerRadius(dp(22));
+        panel.setColor(0xFF1C2026);
+        panel.setStroke(dp(1), 0xFF3A424C);
+        row.setBackground(panel);
+
+        pills.clear();
+        for (int i = 0; i < names.size(); i++) {
+            TextView pill = new TextView(context);
+            pill.setText(names.get(i));
+            pill.setTextAppearance(R.style.TextAppearance_Valet_Row);
+            pill.setGravity(Gravity.CENTER);
+            pill.setPadding(dp(22), dp(12), dp(22), dp(12));
+            boolean cur = i == current;
+            GradientDrawable chip = new GradientDrawable();
+            chip.setCornerRadius(dp(15));
+            chip.setColor(cur ? energy : 0x00000000); // the current profile filled, the rest bare
+            pill.setBackground(chip);
+            pill.setTextColor(cur ? Color.WHITE : 0xFFC7CCD3);
+            pill.setTypeface(Typeface.DEFAULT, cur ? Typeface.BOLD : Typeface.NORMAL);
+            final int slot = i;
+            pill.setOnClickListener(v -> {
+                closeBar();
+                onPick.onPick(slot);
+            });
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = fanPoints[i][0] - t.getMeasuredWidth() / 2;
-            lp.topMargin = fanPoints[i][1] - t.getMeasuredHeight() / 2;
-            fan.addView(t, lp);
-            chips.add(t);
+            if (i > 0) {
+                plp.leftMargin = dp(4);
+            }
+            row.addView(pill, plp);
+            pills.add(pill);
         }
+
+        // Centred over the button, just above it, kept on screen; flips below if there is no room above.
+        Point screen = realScreen();
+        row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int rowW = row.getMeasuredWidth();
+        int rowH = row.getMeasuredHeight();
+        int left = Dock.clamp(centreX() - rowW / 2, dp(8), Math.max(dp(8), screen.x - rowW - dp(8)));
+        int top = params.y - rowH - dp(12);
+        if (top < dp(8)) {
+            top = params.y + size() + dp(12);
+        }
+
+        bar = new FrameLayout(context);
+        bar.setOnClickListener(v -> closeBar()); // a tap anywhere off the row closes the bar
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.leftMargin = left;
+        rlp.topMargin = top;
+        bar.addView(row, rlp);
+
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         try {
-            windows.addView(fan, lp);
-            highlight(-1);
+            windows.addView(bar, lp);
         } catch (RuntimeException e) {
-            Log.w("Valet", "fan: " + e);
-            fan = null;
-            fanPoints = null;
+            Log.w("Valet", "bar: " + e);
+            bar = null;
         }
     }
 
-    /** Orange = the profile the car is on now; the chip under the finger grows and fills to show it will be set. */
-    private void highlight(int sel) {
-        int energy = context.getColor(R.color.energy);
-        for (int i = 0; i < chips.size(); i++) {
-            TextView t = chips.get(i);
-            boolean under = i == sel;
-            boolean cur = i == current;
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dp(14));
-            if (under) {
-                g.setColor(energy);
-                g.setStroke(dp(2), energy);
-                t.setTextColor(Color.WHITE);
-            } else {
-                g.setColor(0xFFECEDEF); // solid, so nothing behind the chip shows through
-                g.setStroke(dp(cur ? 2 : 1), cur ? energy : 0x33000000);
-                t.setTextColor(cur ? energy : 0xFF1A1D21);
-            }
-            t.setBackground(g);
-            t.setTypeface(Typeface.DEFAULT, under || cur ? Typeface.BOLD : Typeface.NORMAL);
-            t.setScaleX(under ? 1.12f : 1f);
-            t.setScaleY(under ? 1.12f : 1f);
-        }
-    }
-
-    private void closeFan() {
-        if (fan != null) {
+    private void closeBar() {
+        if (bar != null) {
             try {
-                windows.removeView(fan);
+                windows.removeView(bar);
             } catch (RuntimeException e) {
-                Log.w("Valet", "fan: " + e);
+                Log.w("Valet", "bar: " + e);
             }
-            fan = null;
-            fanPoints = null;
-            chips.clear();
+            bar = null;
+            pills.clear();
         }
     }
 

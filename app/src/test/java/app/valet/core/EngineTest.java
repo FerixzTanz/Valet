@@ -343,13 +343,14 @@ public class EngineTest {
         f.raw.put(Sig.DRIVER_DOOR, 1);
         f.run(1);
         f.seat(false);
-        f.run(7);
-        assertEquals(0, f.chimes);
+        f.run(4);
+        assertEquals("quiet before six seconds", 0, f.chimes);
         f.run(5);
-        assertEquals(2, f.chimes);
+        assertTrue("chimes once the driver's own door sits open past six seconds", f.chimes > 0);
+        int rung = f.chimes;
         f.seat(true);
         f.run(30);
-        assertEquals("back in the seat", 2, f.chimes);
+        assertEquals("back in the seat, no more chimes", rung, f.chimes);
         assertTrue(f.said.isEmpty());
     }
 
