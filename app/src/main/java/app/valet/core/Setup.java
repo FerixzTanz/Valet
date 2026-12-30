@@ -5,11 +5,20 @@ package app.valet.core;
  * one car software version; if the car reports a different version, the drive features pause until the driver confirms.
  */
 public final class Setup {
-    public enum Feature { DRIVE_ENTRY, BUTTON, SENTRY, ALERT, CLIMATE }
+    public enum Feature { DRIVE_ENTRY, BUTTON, SENTRY, ALERT, CLIMATE, ADAPTIVE }
 
     public static final int DEFAULT_RADIUS = 300;
     public static final int MIN_RADIUS = 100;
     public static final int MAX_RADIUS = 1000;
+
+    /** Adaptive speed thresholds, in km/h. Up is where Highway engages; down is where Daily comes back. */
+    public static final int ADAPT_UP_DEFAULT = 95;
+    public static final int ADAPT_DOWN_DEFAULT = 80;
+    public static final int ADAPT_UP_MIN = 50;
+    public static final int ADAPT_UP_MAX = 130;
+    public static final int ADAPT_DOWN_MIN = 20;
+    /** Down is always kept at least this far below up, so the two can never cross. */
+    public static final int ADAPT_GAP = 10;
 
     /** The back seats, for the rear-climate page. */
     public static final String REAR = "REAR_SEATS";
@@ -54,6 +63,7 @@ public final class Setup {
         switch (f) {
             case DRIVE_ENTRY:
             case BUTTON:
+            case ADAPTIVE:
                 return codesTrusted();
             case SENTRY:
                 return hasHome();
@@ -107,6 +117,45 @@ public final class Setup {
 
     public void setRadius(int metres) {
         store.put("home.radius", String.valueOf(Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, metres))));
+    }
+
+    // ---------------------------------------------------------------- adaptive thresholds
+
+    /** Speed at or above which Highway engages, in km/h. */
+    public int adaptiveUp() {
+        return clamp(num("adapt.up", ADAPT_UP_DEFAULT), ADAPT_UP_MIN, ADAPT_UP_MAX);
+    }
+
+    /** Speed below which Daily comes back, in km/h; always at least {@link #ADAPT_GAP} under up. */
+    public int adaptiveDown() {
+        return clamp(num("adapt.down", ADAPT_DOWN_DEFAULT), ADAPT_DOWN_MIN, adaptiveUp() - ADAPT_GAP);
+    }
+
+    public void setAdaptiveUp(int kmh) {
+        int up = clamp(kmh, ADAPT_UP_MIN, ADAPT_UP_MAX);
+        store.put("adapt.up", String.valueOf(up));
+        // Keep down valid against the new up.
+        store.put("adapt.down", String.valueOf(clamp(num("adapt.down", ADAPT_DOWN_DEFAULT), ADAPT_DOWN_MIN, up - ADAPT_GAP)));
+    }
+
+    public void setAdaptiveDown(int kmh) {
+        store.put("adapt.down", String.valueOf(clamp(kmh, ADAPT_DOWN_MIN, adaptiveUp() - ADAPT_GAP)));
+    }
+
+    private int num(String key, int def) {
+        String v = store.get(key);
+        if (v == null) {
+            return def;
+        }
+        try {
+            return Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
     }
 
     // ---------------------------------------------------------------- outside volume

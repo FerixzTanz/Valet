@@ -35,6 +35,8 @@ final class Report {
         for (Setup.Feature f : Setup.Feature.values()) {
             s.append("  ").append(f).append(": ").append(setup.active(f) ? "on" : setup.wanted(f) ? "on, not ready" : "off").append('\n');
         }
+        s.append("  adaptive thresholds: Highway above ").append(setup.adaptiveUp())
+                .append(" km/h, Daily below ").append(setup.adaptiveDown()).append(" km/h\n");
         s.append("\nReadings now\n");
         for (Sig sig : Sig.values()) {
             Object v = sig.isFloat() ? view.state.f(sig) : hex(view.state.i(sig));

@@ -111,7 +111,8 @@ public class ValetService extends Service implements LocationListener, CarLink.L
         profiles = new Profiles(store);
         engine = new Engine(setup, profiles, car, this);
         sounds = new Sounds(this, this::log);
-        button = new FloatingButton(this, slot -> command(e -> e.apply(slot, true)));
+        button = new FloatingButton(this, slot -> command(e -> e.apply(slot, true)),
+                () -> command(Engine::resumeAdaptive));
         foreground();
         thread = new HandlerThread("valet-car");
         thread.start();
@@ -233,7 +234,9 @@ public class ValetService extends Service implements LocationListener, CarLink.L
         boolean show = setup.active(Setup.Feature.BUTTON) && gear != null && (gear == Sig.GEAR_P || gear == Sig.GEAR_D);
         java.util.List<String> names = profiles.names();
         int def = profiles.defaultIndex();
-        main.post(() -> button.update(show, names, cur, def, v.busy));
+        boolean adaptiveOn = engine.adaptiveOn();
+        boolean adaptivePaused = engine.adaptivePaused();
+        main.post(() -> button.update(show, names, cur, def, v.busy, adaptiveOn, adaptivePaused));
     }
 
     // ---------------------------------------------------------------- for the screens

@@ -3,9 +3,21 @@ package app.valet.core;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Up to three driving profiles, kept on the device. Seeded with values confirmed on software 2.3. */
+/**
+ * Driving profiles kept on the device. The first two, Daily and Highway, are permanent: they are the low- and
+ * high-speed anchors the Adaptive feature switches between, so they can never be removed or renamed, only their
+ * recipes changed. On top of them the driver may add up to two of their own. Seeded with values confirmed on
+ * software 2.3.
+ */
 public final class Profiles {
-    public static final int MAX = 3;
+    /** Two permanent anchors plus up to two custom profiles. */
+    public static final int MAX = 4;
+    /** The permanent slots, kept first and in this order. */
+    public static final int PERMANENT = 2;
+    public static final int DAILY = 0;
+    public static final int HIGHWAY = 1;
+
+    private static final String[] PERMANENT_NAMES = {"Daily", "Highway"};
 
     private final Store store;
 
@@ -19,8 +31,14 @@ public final class Profiles {
         }
     }
 
+    /** The two permanent anchors always exist; the driver may add custom ones up to {@link #MAX}. */
     public int count() {
-        return clamp(parse(store.get("prof.count"), 1), 1, MAX);
+        return clamp(parse(store.get("prof.count"), PERMANENT), PERMANENT, MAX);
+    }
+
+    /** Daily and Highway cannot be removed or renamed. */
+    public static boolean isPermanent(int i) {
+        return i >= 0 && i < PERMANENT;
     }
 
     public List<Profile> list() {
@@ -42,7 +60,7 @@ public final class Profiles {
     public Profile get(int i) {
         String b = "prof." + i + ".";
         return new Profile(
-                or(store.get(b + "name"), "Profile " + (i + 1)),
+                isPermanent(i) ? PERMANENT_NAMES[i] : or(store.get(b + "name"), "Profile " + (i + 1)),
                 pick(Profile.Drive.values(), store.get(b + "drive"), Profile.Drive.ECO),
                 pick(Profile.Regen.values(), store.get(b + "regen"), Profile.Regen.HIGH),
                 pick(Profile.Steer.values(), store.get(b + "steer"), Profile.Steer.COMFORT));
@@ -68,7 +86,7 @@ public final class Profiles {
 
     public boolean remove(int i) {
         int n = count();
-        if (n <= 1 || i < 0 || i >= n) {
+        if (isPermanent(i) || i >= n) {
             return false;
         }
         int def = defaultIndex();

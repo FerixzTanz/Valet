@@ -47,6 +47,9 @@ final class Fake implements CarPort, Out, Store {
     Fake ready() {
         setup.saveHome(1.3000, 103.8000);
         for (Setup.Feature f : Setup.Feature.values()) {
+            if (f == Setup.Feature.ADAPTIVE) {
+                continue; // opt-in: tests that exercise it switch it on themselves
+            }
             if (!setup.want(f, true)) {
                 throw new AssertionError(f);
             }

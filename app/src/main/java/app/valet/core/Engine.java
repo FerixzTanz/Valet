@@ -41,6 +41,7 @@ public final class Engine {
 
     private final Steady driver = new Steady(SEAT_IN_MS, SEAT_OUT_MS);
     private final Steady rear = new Steady(REAR_IN_MS, REAR_OUT_MS);
+    private final Adaptive adaptive = new Adaptive();
 
     private boolean entryPending;
     private boolean entryChecked;
@@ -64,6 +65,7 @@ public final class Engine {
     public void tick(long now) {
         track.move(state, now);
         visit(now);
+        adapt(now);
         parking(now);
         rearClimate(now);
         leftOpen.tick(state, now, setup.active(Setup.Feature.ALERT));
@@ -159,6 +161,36 @@ public final class Engine {
     /** Which profile the car is in now, or -1. */
     public int currentIndex() {
         return profiles.currentIndex(state);
+    }
+
+    // ---------------------------------------------------------------- adaptive: profile by speed
+
+    /** Switches Daily and Highway by road speed, unless the driver has chosen a profile by hand this drive. */
+    private void adapt(long now) {
+        boolean on = setup.active(Setup.Feature.ADAPTIVE);
+        int slot = adaptive.want(on, driverChose, state.i(Sig.GEAR), state.f(Sig.SPEED),
+                setup.adaptiveUp(), setup.adaptiveDown(), now);
+        if (slot < 0 || busy() || currentIndex() == slot) {
+            return;
+        }
+        Profile p = profiles.get(slot);
+        // Through the same calm gate as the moving button, and silent: just the badge on screen.
+        enqueue(job(p, "Adaptive to " + p.name, Gate.CALM, CALM_WAIT_MS), status -> { });
+    }
+
+    /** The "Auto" control: hand speed-based switching back now, after a manual pick paused it. */
+    public void resumeAdaptive() {
+        driverChose = false;
+        adaptive.reset();
+    }
+
+    public boolean adaptiveOn() {
+        return setup.active(Setup.Feature.ADAPTIVE);
+    }
+
+    /** True when Adaptive is on but a manual pick has paused it for this drive. */
+    public boolean adaptivePaused() {
+        return setup.active(Setup.Feature.ADAPTIVE) && driverChose;
     }
 
     // ---------------------------------------------------------------- parking: sentry

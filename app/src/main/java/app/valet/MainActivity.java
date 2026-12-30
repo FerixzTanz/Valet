@@ -216,8 +216,14 @@ public class MainActivity extends AppCompatActivity {
         card("Now: " + (v.busy ? "changing…" : nowName), "Tap a profile to set it now.", picks);
         toggle(setup, Setup.Feature.DRIVE_ENTRY, "Set my default profile when I get in",
                 "Applied in P each time you sit down. Any profile you pick lasts for that drive.");
+        toggle(setup, Setup.Feature.ADAPTIVE, "Adaptive drive mode",
+                "Picks Daily at town speeds and Highway on the open road, by how fast you are going. "
+                        + "Pick a profile by hand and it pauses until your next drive.");
+        if (setup.active(Setup.Feature.ADAPTIVE)) {
+            adaptiveTuning(setup);
+        }
         toggle(setup, Setup.Feature.BUTTON, "Floating profile button",
-                "Press it and the profiles fan out; slide to one. It waits until you are not braking or turning.");
+                "Tap it and your profiles show in a bar above it; tap one. It waits until you are not braking or turning.");
         if (setup.active(Setup.Feature.BUTTON) && !Settings.canDrawOverlays(this)) {
             card("The button needs permission", "Allow Valet to show over other apps.", action("Allow", true, () ->
                     open(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
@@ -227,17 +233,43 @@ public class MainActivity extends AppCompatActivity {
         toggle(setup, Setup.Feature.CLIMATE, "Rear climate follows the back seats", "On when someone or something is on a back seat, off a minute after all are empty.");
     }
 
+    private void adaptiveTuning(Setup setup) {
+        int up = setup.adaptiveUp();
+        int down = setup.adaptiveDown();
+        card("Highway above " + up + " km/h", "Engages once you hold above this speed.",
+                action("− 5", up - 5 >= Setup.ADAPT_UP_MIN, () -> {
+                    setup.setAdaptiveUp(up - 5);
+                    render(true);
+                }),
+                action("+ 5", up + 5 <= Setup.ADAPT_UP_MAX, () -> {
+                    setup.setAdaptiveUp(up + 5);
+                    render(true);
+                }));
+        card("Daily below " + down + " km/h", "Comes back once you hold below this speed. Set it low to stay in Highway through traffic.",
+                action("− 5", down - 5 >= Setup.ADAPT_DOWN_MIN, () -> {
+                    setup.setAdaptiveDown(down - 5);
+                    render(true);
+                }),
+                action("+ 5", down + 5 <= up - Setup.ADAPT_GAP, () -> {
+                    setup.setAdaptiveDown(down + 5);
+                    render(true);
+                }));
+    }
+
     private void profiles(ValetService s) {
         Setup setup = s.setup();
         Profiles profiles = s.profiles();
         boolean trusted = setup.codesTrusted();
-        note("Up to three profiles. Each sets drive mode, regen and steering. The values are the ones confirmed on your car.");
+        note("Daily and Highway are permanent anchors for Adaptive drive mode — you can change their recipes but not "
+                + "rename or remove them. Add up to two of your own. Each sets drive mode, regen and steering; the "
+                + "values are the ones confirmed on your car.");
         int def = profiles.defaultIndex();
         int count = profiles.count();
         for (int i = 0; i < count; i++) {
             int slot = i;
             Profile p = profiles.get(i);
-            card(p.name + (i == def ? "   ✓ default" : ""), p.summary(),
+            boolean anchor = Profiles.isPermanent(i);
+            card(p.name + (i == def ? "   ✓ default" : "") + (anchor ? "   · anchor" : ""), p.summary(),
                     action("Drive: " + p.drive.label, trusted, () -> {
                         profiles.set(slot, p.withDrive(Profile.next(p.drive, Profile.Drive.values())));
                         render(true);
@@ -250,18 +282,18 @@ public class MainActivity extends AppCompatActivity {
                         profiles.set(slot, p.withSteer(Profile.next(p.steer, Profile.Steer.values())));
                         render(true);
                     }));
-            card("", "", action("Rename", true, () -> rename(profiles, slot)),
+            card("", "", action("Rename", !anchor, () -> rename(profiles, slot)),
                     action("Make default", i != def, () -> {
                         profiles.setDefault(slot);
                         render(true);
                     }),
-                    action("Remove", count > 1, () -> {
+                    action("Remove", !anchor, () -> {
                         profiles.remove(slot);
                         render(true);
                     }));
         }
         if (count < Profiles.MAX) {
-            card("Add a profile", "", action("Add", true, () -> {
+            card("Add a profile", "Up to two of your own, on top of Daily and Highway.", action("Add", true, () -> {
                 profiles.add();
                 render(true);
             }));
@@ -540,6 +572,7 @@ public class MainActivity extends AppCompatActivity {
         switch (f) {
             case DRIVE_ENTRY:
             case BUTTON:
+            case ADAPTIVE:
                 return "the car software changed; confirm it on Today.";
             case SENTRY:
                 return "save your home under Sentry.";

@@ -86,26 +86,40 @@ public class PartsTest {
     }
 
     @Test
-    public void profilesSeedTwoAndKeepUpToThreeWithADefault() {
+    public void profilesSeedTwoPermanentAndAddUpToTwoCustom() {
         Profiles p = new Profiles(new Mem());
         assertEquals(2, p.count());
         assertEquals("Daily", p.get(0).name);
         assertEquals("Highway", p.get(1).name);
+        assertTrue(Profiles.isPermanent(0));
+        assertTrue(Profiles.isPermanent(1));
+        assertFalse(Profiles.isPermanent(2));
         assertEquals(0, p.defaultIndex());
         assertEquals(Profile.Regen.HIGH, p.get(0).regen);
         assertEquals(Profile.Steer.SPORT, p.get(1).steer);
+
+        // A permanent profile's recipe can change, but its name cannot.
+        p.set(0, p.get(0).withName("Town").withDrive(Profile.Drive.COMFORT));
+        assertEquals("Daily", p.get(0).name);
+        assertEquals(Profile.Drive.COMFORT, p.get(0).drive);
+
+        // Up to two custom profiles on top of the two anchors.
         assertTrue(p.add());
         assertEquals(3, p.count());
-        assertFalse("three at most", p.add());
-        p.setDefault(2);
-        assertEquals(2, p.defaultIndex());
-        p.set(0, p.get(0).withName("Town").withDrive(Profile.Drive.COMFORT));
-        assertEquals("Town", p.get(0).name);
-        assertEquals(Profile.Drive.COMFORT, p.get(0).drive);
-        assertTrue(p.remove(2));
-        assertEquals(2, p.count());
+        assertTrue(p.add());
+        assertEquals(4, p.count());
+        assertFalse("four at most", p.add());
+
+        p.setDefault(3);
+        assertEquals(3, p.defaultIndex());
+        assertTrue(p.remove(3));
+        assertEquals(3, p.count());
         assertEquals("the default fell back", 0, p.defaultIndex());
-        assertFalse("never below one", p.remove(0) && p.remove(0));
+
+        // The anchors can never be removed.
+        assertFalse(p.remove(0));
+        assertFalse(p.remove(1));
+        assertEquals(3, p.count());
     }
 
     @Test

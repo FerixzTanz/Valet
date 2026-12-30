@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.5-alpha
+
+- Adaptive drive mode. Turn it on under *Today* and Valet switches between the Daily and Highway profiles by road
+  speed, with no tap: Highway engages once you hold above a set speed, and Daily returns once you hold below a lower
+  one. The gap between the two, plus a short hold each way, stops it flip-flopping around a steady cruise, and sitting
+  on a posted limit never triggers a switch. Defaults are Highway above 95 km/h and Daily below 80; both are tunable
+  in the car in 5 km/h steps (set the lower one right down to stay in Highway through traffic). Auto-switches are
+  silent — just the badge on the button.
+- A profile you pick by hand pauses Adaptive for the rest of that drive, so it never fights you; it takes over again
+  on your next drive. The floating button's bar now leads with an **Auto** chip — lit while Adaptive is driving, and a
+  tap on it hands speed control straight back after a manual pick.
+- Daily and Highway are now permanent profiles: they are the anchors Adaptive switches between, so they can't be
+  renamed or removed, only their recipes changed. You can still add up to two profiles of your own on top of them.
+
 ## 0.4.4-alpha
 
 - The floating button no longer fans the profiles out on a press-and-slide. Tap it and a horizontal bar of profiles

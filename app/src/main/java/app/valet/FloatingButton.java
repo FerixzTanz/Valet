@@ -30,14 +30,17 @@ import java.util.List;
 
 /**
  * The profile button over other apps, drawn like Veil's moon. Tap it and a horizontal bar of profiles opens just above
- * it; tap a profile to apply it, or tap anywhere else to close. Grey on the default profile, orange otherwise. To move
- * it, the app calls {@link #armMove()}, then the next drag repositions it and it stays where you drop it.
+ * it; tap a profile to apply it, or tap anywhere else to close. When Adaptive drive mode is on, an "Auto" chip leads the
+ * bar: it is lit while Adaptive is in charge, and tapping it hands speed control back after a manual pick. Grey on the
+ * default profile, orange otherwise. To move it, the app calls {@link #armMove()}, then the next drag repositions it and
+ * it stays where you drop it.
  */
 final class FloatingButton {
     private static final long BADGE_MS = 1_500;
 
     private final Context context;
     private final Pick onPick;
+    private final Runnable onAuto;
     private final WindowManager windows;
     private final SharedPreferences place;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -56,19 +59,25 @@ final class FloatingButton {
     private int defaultIndex;
     private int circleX;
     private boolean moveArmed;
+    private boolean adaptiveOn;
+    private boolean adaptivePaused;
 
     interface Pick {
         void onPick(int slot);
     }
 
-    FloatingButton(Context context, Pick onPick) {
+    FloatingButton(Context context, Pick onPick, Runnable onAuto) {
         this.context = context;
         this.onPick = onPick;
+        this.onAuto = onAuto;
         this.windows = context.getSystemService(WindowManager.class);
         this.place = context.getSharedPreferences("button", Context.MODE_PRIVATE);
     }
 
-    void update(boolean show, List<String> names, int current, int defaultIndex, boolean busy) {
+    void update(boolean show, List<String> names, int current, int defaultIndex, boolean busy,
+            boolean adaptiveOn, boolean adaptivePaused) {
+        this.adaptiveOn = adaptiveOn;
+        this.adaptivePaused = adaptivePaused;
         if (!show || !Settings.canDrawOverlays(context)) {
             hide();
             return;
@@ -290,31 +299,16 @@ final class FloatingButton {
         row.setBackground(panel);
 
         pills.clear();
+        // When Adaptive is on, "Auto" leads the bar: lit while it is driving, bare once a manual pick has paused it.
+        boolean autoDriving = adaptiveOn && !adaptivePaused;
+        if (adaptiveOn) {
+            addPill(row, pill("Auto", autoDriving, energy, onAuto));
+        }
         for (int i = 0; i < names.size(); i++) {
-            TextView pill = new TextView(context);
-            pill.setText(names.get(i));
-            pill.setTextAppearance(R.style.TextAppearance_Valet_Row);
-            pill.setGravity(Gravity.CENTER);
-            pill.setPadding(dp(22), dp(12), dp(22), dp(12));
-            boolean cur = i == current;
-            GradientDrawable chip = new GradientDrawable();
-            chip.setCornerRadius(dp(15));
-            chip.setColor(cur ? energy : 0x00000000); // the current profile filled, the rest bare
-            pill.setBackground(chip);
-            pill.setTextColor(cur ? Color.WHITE : 0xFFC7CCD3);
-            pill.setTypeface(Typeface.DEFAULT, cur ? Typeface.BOLD : Typeface.NORMAL);
+            // The current profile is filled, unless Adaptive is driving — then only Auto is lit.
+            boolean cur = i == current && !autoDriving;
             final int slot = i;
-            pill.setOnClickListener(v -> {
-                closeBar();
-                onPick.onPick(slot);
-            });
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) {
-                plp.leftMargin = dp(4);
-            }
-            row.addView(pill, plp);
-            pills.add(pill);
+            addPill(row, pill(names.get(i), cur, energy, () -> onPick.onPick(slot)));
         }
 
         // Centred over the button, just above it, kept on screen; flips below if there is no room above.
@@ -350,6 +344,36 @@ final class FloatingButton {
             Log.w("Valet", "bar: " + e);
             bar = null;
         }
+    }
+
+    /** One chip in the bar: filled and bold when highlighted, bare otherwise; closes the bar then runs its action. */
+    private TextView pill(String text, boolean highlighted, int energy, Runnable onClick) {
+        TextView pill = new TextView(context);
+        pill.setText(text);
+        pill.setTextAppearance(R.style.TextAppearance_Valet_Row);
+        pill.setGravity(Gravity.CENTER);
+        pill.setPadding(dp(22), dp(12), dp(22), dp(12));
+        GradientDrawable chip = new GradientDrawable();
+        chip.setCornerRadius(dp(15));
+        chip.setColor(highlighted ? energy : 0x00000000);
+        pill.setBackground(chip);
+        pill.setTextColor(highlighted ? Color.WHITE : 0xFFC7CCD3);
+        pill.setTypeface(Typeface.DEFAULT, highlighted ? Typeface.BOLD : Typeface.NORMAL);
+        pill.setOnClickListener(v -> {
+            closeBar();
+            onClick.run();
+        });
+        return pill;
+    }
+
+    private void addPill(LinearLayout row, TextView pill) {
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (!pills.isEmpty()) {
+            plp.leftMargin = dp(4);
+        }
+        row.addView(pill, plp);
+        pills.add(pill);
     }
 
     private void closeBar() {

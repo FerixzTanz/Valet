@@ -80,18 +80,18 @@ public class AppTest {
     public void theButtonDrawsLikeVeils() throws Exception {
         org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
         android.content.Context c = new android.view.ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Valet);
-        FloatingButton b = new FloatingButton(c, slot -> { });
+        FloatingButton b = new FloatingButton(c, slot -> { }, () -> { });
         List<String> names = Arrays.asList("Daily", "Highway");
-        b.update(true, names, 0, 0, false);
+        b.update(true, names, 0, 0, false, false, false);
         save(b.view, "button-default");
         assertEquals("the circle alone on the default", 56, b.view.getMeasuredWidth());
-        b.update(true, names, 1, 0, false);
+        b.update(true, names, 1, 0, false, false, false);
         save(b.view, "button-chosen");
         assertTrue("the name shows after a change", b.view.getMeasuredWidth() > 100);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
         save(b.view, "button-chosen-later");
         assertEquals(56, b.view.getMeasuredWidth());
-        b.update(false, names, 1, 0, false);
+        b.update(false, names, 1, 0, false, false, false);
         assertNull(b.view);
     }
 
