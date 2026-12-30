@@ -79,8 +79,8 @@ final class FloatingButton {
         this.names = names;
         this.defaultIndex = defaultIndex;
         icon.setImageTintList(ColorStateList.valueOf(context.getColor(
-                current == defaultIndex ? R.color.text_secondary : R.color.energy)));
-        icon.setImageAlpha(busy || current < 0 ? 110 : 255);
+                current >= 0 && current != defaultIndex ? R.color.energy : R.color.text_secondary)));
+        icon.setImageAlpha(busy ? 150 : 255);
         if (!busy && !fresh && changed && current >= 0 && current < names.size()) {
             showBadge(names.get(current));
         }
@@ -132,11 +132,12 @@ final class FloatingButton {
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         DisplayMetrics screen = context.getResources().getDisplayMetrics();
-        int margin = dp(Dock.MARGIN_DP);
-        boolean right = place.getBoolean("right", true);
-        circleX = right ? screen.widthPixels - size - margin : margin;
+        // Same resting place as Veil's moon: bottom-right, clear of the edges.
+        int defX = screen.widthPixels - size - dp(24);
+        int defY = screen.heightPixels - size - dp(96);
+        circleX = Dock.clamp(place.getInt("x", defX), 0, screen.widthPixels - size);
         params.x = circleX;
-        params.y = Dock.clamp(place.getInt("y", dp(300)), 0, screen.heightPixels - size);
+        params.y = Dock.clamp(place.getInt("y", defY), 0, screen.heightPixels - size);
         touch(box);
         try {
             windows.addView(box, params);
@@ -232,7 +233,7 @@ final class FloatingButton {
                     if (moveArmed) {
                         moveArmed = false;
                         self.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
-                        snap();
+                        settle();
                     } else {
                         closeFan();
                         if (e.getActionMasked() == MotionEvent.ACTION_UP && selected[0] >= 0) {
@@ -246,13 +247,14 @@ final class FloatingButton {
         });
     }
 
-    private void snap() {
+    /** Drop it where it lies, only kept on screen — no edge snap, like Veil's moon. */
+    private void settle() {
         DisplayMetrics screen = context.getResources().getDisplayMetrics();
-        boolean right = Dock.onRight(params.x, size(), screen.widthPixels);
-        circleX = Dock.snapX(params.x + size() / 2, size(), screen.widthPixels, dp(Dock.MARGIN_DP));
+        circleX = Dock.clamp(params.x, 0, screen.widthPixels - size());
         params.x = circleX;
+        params.y = Dock.clamp(params.y, 0, screen.heightPixels - size());
         windows.updateViewLayout(view, params);
-        place.edit().putBoolean("right", right).putInt("y", params.y).apply();
+        place.edit().putInt("x", circleX).putInt("y", params.y).apply();
     }
 
     private int centreX() {

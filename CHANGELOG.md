@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1-alpha
+
+- The floating button now matches Veil's exactly: it starts bottom-right like the moon, and when you reposition it, it
+  stays wherever you drop it instead of snapping to a corner — so it can sit in the middle. Kept on screen, nothing more.
+- Dropped the faded look; the button is full strength at rest, grey on the default profile and orange on another, the
+  same as Veil.
+
 ## 0.4.0-alpha
 
 - Profiles replace the fixed Daily/Highway pair. Up to three, each with its own name, drive mode, regen and steering.
