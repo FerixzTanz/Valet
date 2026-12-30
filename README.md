@@ -2,7 +2,7 @@
 
 An app for the Zeekr 7X head unit that looks after four things:
 
-- **Drive presets.** Daily (Eco, regen High, steering Comfort) each time you get in. Highway (Eco, regen Low, steering Sport) with one tap, for one drive.
+- **Drive presets.** Daily (Eco, regen High, steering Comfort) each time you get in. Highway (Eco, regen Low, steering Sport) with one tap, for one drive. The floating button taps to switch; press and hold to move it, and it snaps to the nearer edge.
 - **Sentry away from home.** On when you shift to P, unless the car is home. If the position is unclear, it turns on.
 - **Left open alert.** Doors and trunk. When you walk away from one, the outside speaker chimes slowly until it is
   closed, for one minute at most. It starts when your door has stood open for 8 seconds, another door for 20 or the

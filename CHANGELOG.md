@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4-alpha
+
+- The floating button now behaves like Veil's: a tap switches, and to move it you press and hold until it grows, then
+  drag. A stray swipe no longer moves it. On release it snaps to the nearer side of the screen, so it always sits tidily
+  against an edge; slide it up or down along that edge.
+
 ## 0.3.3-alpha
 
 - Left open looks only at whether the doors and trunk are closed. Everything about locking is gone: the check after

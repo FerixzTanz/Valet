@@ -7,6 +7,7 @@ import android.content.res.ColorStateList;
 import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
@@ -23,7 +24,8 @@ import app.valet.core.Preset;
 
 /**
  * The switch button over other apps, drawn like Veil's moon: a small round button, orange while Highway is on and
- * grey for Daily. After a change the name shows beside it for a moment. Tap switches, drag moves. Main thread only.
+ * grey for Daily. Like Veil's: a tap switches, and to move it you press and hold, then drag; on release it snaps to the
+ * nearer side. After a change the name shows beside it for a moment. Main thread only.
  */
 final class FloatingButton {
     private static final long BADGE_MS = 1_500;
@@ -109,10 +111,12 @@ final class FloatingButton {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        android.util.DisplayMetrics screen = context.getResources().getDisplayMetrics();
-        circleX = clamp(place.getInt("x", dp(40)), screen.widthPixels - size);
+        DisplayMetrics screen = context.getResources().getDisplayMetrics();
+        int margin = dp(Dock.MARGIN_DP);
+        boolean right = place.getBoolean("right", true);
+        circleX = right ? screen.widthPixels - size - margin : margin;
         params.x = circleX;
-        params.y = clamp(place.getInt("y", dp(300)), screen.heightPixels - size);
+        params.y = Dock.clamp(place.getInt("y", dp(300)), 0, screen.heightPixels - size);
         touch(box);
         try {
             windows.addView(box, params);
@@ -159,10 +163,16 @@ final class FloatingButton {
 
     @SuppressLint("ClickableViewAccessibility")
     private void touch(View v) {
-        int slop = ViewConfiguration.get(context).getScaledTouchSlop() * 2;
+        long holdMs = 350;
+        int slop = ViewConfiguration.get(context).getScaledTouchSlop();
         float[] down = new float[2];
         int[] from = new int[2];
-        boolean[] dragging = new boolean[1];
+        boolean[] armed = new boolean[1];
+        boolean[] moved = new boolean[1];
+        Runnable arm = () -> {
+            armed[0] = true;
+            v.animate().scaleX(1.15f).scaleY(1.15f).setDuration(120).start();
+        };
         v.setOnClickListener(x -> onTap.run());
         v.setOnTouchListener((self, e) -> {
             switch (e.getActionMasked()) {
@@ -172,25 +182,40 @@ final class FloatingButton {
                     hideBadge();
                     from[0] = params.x;
                     from[1] = params.y;
-                    dragging[0] = false;
+                    armed[0] = false;
+                    moved[0] = false;
+                    main.postDelayed(arm, holdMs);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     float dx = e.getRawX() - down[0];
                     float dy = e.getRawY() - down[1];
-                    dragging[0] |= Math.hypot(dx, dy) > slop;
-                    if (dragging[0]) {
-                        android.util.DisplayMetrics screen = context.getResources().getDisplayMetrics();
-                        params.x = clamp(from[0] + (int) dx, screen.widthPixels - size());
-                        circleX = params.x;
-                        params.y = clamp(from[1] + (int) dy, screen.heightPixels - size());
-                        windows.updateViewLayout(self, params);
+                    if (!armed[0]) {
+                        // A swipe before the hold is neither a tap nor a move: it is ignored, so the button stays put.
+                        if (Math.hypot(dx, dy) > slop) {
+                            main.removeCallbacks(arm);
+                        }
+                        return true;
                     }
+                    moved[0] = true;
+                    DisplayMetrics screen = context.getResources().getDisplayMetrics();
+                    params.x = Dock.clamp(from[0] + (int) dx, 0, screen.widthPixels - size());
+                    params.y = Dock.clamp(from[1] + (int) dy, 0, screen.heightPixels - size());
+                    circleX = params.x;
+                    windows.updateViewLayout(self, params);
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
-                    if (dragging[0]) {
-                        place.edit().putInt("x", circleX).putInt("y", params.y).apply();
-                    } else {
+                case MotionEvent.ACTION_CANCEL:
+                    main.removeCallbacks(arm);
+                    if (armed[0]) {
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                        DisplayMetrics screen = context.getResources().getDisplayMetrics();
+                        boolean right = Dock.onRight(params.x, size(), screen.widthPixels);
+                        circleX = Dock.snapX(params.x + size() / 2, size(), screen.widthPixels, dp(Dock.MARGIN_DP));
+                        params.x = circleX;
+                        windows.updateViewLayout(self, params);
+                        place.edit().putBoolean("right", right).putInt("y", params.y).apply();
+                    } else if (!moved[0] && e.getActionMasked() == MotionEvent.ACTION_UP) {
                         self.performClick();
                     }
                     return true;
@@ -198,10 +223,6 @@ final class FloatingButton {
                     return true;
             }
         });
-    }
-
-    private static int clamp(int v, int max) {
-        return Math.max(0, Math.min(Math.max(0, max), v));
     }
 
     private int dp(int v) {
