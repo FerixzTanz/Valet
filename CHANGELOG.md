@@ -6,6 +6,11 @@
   bar opened straight into the car's climate and nav strip and was drawn over, leaving a thin dark sliver with the
   names hidden. The bar now lifts clear of that bottom strip when the button sits low, so it always shows in full —
   names and the Auto chip included — while still opening above the button everywhere else.
+- The profile bar now follows the car's light/dark mode: a light panel with dark text by day, dark by night, instead
+  of being fixed dark. The floating button also re-checks day/night on each refresh and redraws, so it won't stay
+  light after the car switches to dark even if the system's change event is missed.
+- The profile names in the bar are no longer dimmed — the chosen one sits on orange, the rest show in full-strength
+  text.
 
 ## 0.4.5-alpha
 

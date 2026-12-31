@@ -4,7 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
+import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Typeface;
@@ -61,6 +61,7 @@ final class FloatingButton {
     private boolean moveArmed;
     private boolean adaptiveOn;
     private boolean adaptivePaused;
+    private int night = -1;
 
     interface Pick {
         void onPick(int slot);
@@ -82,6 +83,12 @@ final class FloatingButton {
             hide();
             return;
         }
+        // Day/night can change without a config callback reaching us, so check it here and rebuild if it flipped.
+        int nightNow = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        if (view != null && nightNow != night) {
+            hide();
+        }
+        night = nightNow;
         boolean fresh = view == null;
         if (fresh && !attach()) {
             return;
@@ -294,8 +301,8 @@ final class FloatingButton {
         row.setElevation(dp(10));
         GradientDrawable panel = new GradientDrawable();
         panel.setCornerRadius(dp(22));
-        panel.setColor(0xFF1C2026);
-        panel.setStroke(dp(1), 0xFF3A424C);
+        panel.setColor(context.getColor(R.color.overlay_button)); // same material as the button; shades day/night
+        panel.setStroke(dp(1), context.getColor(R.color.line));
         row.setBackground(panel);
 
         pills.clear();
@@ -366,7 +373,8 @@ final class FloatingButton {
         chip.setCornerRadius(dp(15));
         chip.setColor(highlighted ? energy : 0x00000000);
         pill.setBackground(chip);
-        pill.setTextColor(highlighted ? Color.WHITE : 0xFFC7CCD3);
+        // Full-strength text in both states: the chosen one on orange, the rest plain, never faded.
+        pill.setTextColor(context.getColor(highlighted ? R.color.on_energy : R.color.text_primary));
         pill.setTypeface(Typeface.DEFAULT, highlighted ? Typeface.BOLD : Typeface.NORMAL);
         pill.setOnClickListener(v -> {
             closeBar();
