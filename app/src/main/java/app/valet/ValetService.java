@@ -153,8 +153,9 @@ public class ValetService extends Service implements LocationListener, CarLink.L
     @Override
     public void onConfigurationChanged(android.content.res.Configuration config) {
         super.onConfigurationChanged(config);
-        // Day and night have their own colours: drawn again at the next tick.
-        button.hide();
+        // Day and night have their own colours. Hand the button the new configuration so it rebuilds from a context
+        // that resolves them, which a service's base context does not always do on its own.
+        button.applyConfig(config);
     }
 
     private void foreground() {

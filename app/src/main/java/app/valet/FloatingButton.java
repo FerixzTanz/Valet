@@ -38,7 +38,8 @@ import java.util.List;
 final class FloatingButton {
     private static final long BADGE_MS = 1_500;
 
-    private final Context context;
+    private final Context base;
+    private Context context;
     private final Pick onPick;
     private final Runnable onAuto;
     private final WindowManager windows;
@@ -61,18 +62,26 @@ final class FloatingButton {
     private boolean moveArmed;
     private boolean adaptiveOn;
     private boolean adaptivePaused;
-    private int night = -1;
 
     interface Pick {
         void onPick(int slot);
     }
 
     FloatingButton(Context context, Pick onPick, Runnable onAuto) {
-        this.context = context;
+        this.base = context;
         this.onPick = onPick;
         this.onAuto = onAuto;
         this.windows = context.getSystemService(WindowManager.class);
         this.place = context.getSharedPreferences("button", Context.MODE_PRIVATE);
+        // Draw from a context built for the current configuration, so day/night colours resolve correctly even
+        // though a service's base context does not always pick up a night-mode change.
+        this.context = context.createConfigurationContext(context.getResources().getConfiguration());
+    }
+
+    /** The system handed the service a new configuration (e.g. day/night): rebuild from it so colours follow. */
+    void applyConfig(Configuration config) {
+        context = base.createConfigurationContext(config);
+        hide();
     }
 
     void update(boolean show, List<String> names, int current, int defaultIndex, boolean busy,
@@ -83,12 +92,6 @@ final class FloatingButton {
             hide();
             return;
         }
-        // Day/night can change without a config callback reaching us, so check it here and rebuild if it flipped.
-        int nightNow = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        if (view != null && nightNow != night) {
-            hide();
-        }
-        night = nightNow;
         boolean fresh = view == null;
         if (fresh && !attach()) {
             return;
