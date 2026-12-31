@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.0
+
+First public release. Valet is an independent, offline companion for the Zeekr 7X (software 2.3). It is not made or
+endorsed by Zeekr, and it has no internet permission, so nothing it reads can leave the head unit.
+
+- **Driving profiles.** Daily and Highway, plus up to two of your own, each setting drive mode, regen and steering to
+  values the car confirms back. Apply one from the app, from a floating button that opens a bar of profiles over any
+  screen, or automatically when you get in.
+- **Adaptive drive mode.** Switches between Daily and Highway by road speed on its own, with thresholds you tune in the
+  car and a hold each way so it never flip-flops. A profile you pick by hand pauses it until the next drive.
+- **Sentry away from home.** Arms when you park anywhere but home. Home is kept on the device only — never where it is,
+  in a report or anywhere else.
+- **Left-open alert.** Chimes when you walk away from an open door or the trunk.
+- **Rear climate** that follows the back seats.
+
+Only a short, fixed list of car functions can ever be written, and location is the one sensitive permission.
+
 ## 0.4.6-alpha
 
 - Fixed the profile bar opening behind the car's own bottom controls. With the button parked at the bottom edge, the

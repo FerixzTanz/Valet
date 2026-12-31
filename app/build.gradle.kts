@@ -35,8 +35,8 @@ android {
         targetSdk = 36
         // Bump both before every v* tag: versionCode decides whether the car
         // accepts the update over the old one, versionName becomes the release name.
-        versionCode = 15
-        versionName = "0.4.6-alpha"
+        versionCode = 16
+        versionName = "1.0.0"
     }
 
     signingConfigs {
