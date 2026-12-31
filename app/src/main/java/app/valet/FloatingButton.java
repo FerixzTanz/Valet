@@ -311,15 +311,24 @@ final class FloatingButton {
             addPill(row, pill(names.get(i), cur, energy, () -> onPick.onPick(slot)));
         }
 
-        // Centred over the button, just above it, kept on screen; flips below if there is no room above.
+        // Centred over the button and above it, but lifted clear of the strip the car draws its own controls in
+        // (climate, nav) along the bottom, so the bar is never left hidden behind them when the button is parked
+        // low. It flips below the button only when there is no room above at all (button near the very top).
         Point screen = realScreen();
         row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int rowW = row.getMeasuredWidth();
         int rowH = row.getMeasuredHeight();
         int left = Dock.clamp(centreX() - rowW / 2, dp(8), Math.max(dp(8), screen.x - rowW - dp(8)));
-        int top = params.y - rowH - dp(12);
+        int gap = dp(12);
+        int top = params.y - rowH - gap;
         if (top < dp(8)) {
-            top = params.y + size() + dp(12);
+            top = params.y + size() + gap;
+        } else {
+            int bottomStrip = Math.max(dp(120), screen.y / 6);
+            int highest = screen.y - bottomStrip - rowH;
+            if (top > highest) {
+                top = Math.max(dp(8), highest);
+            }
         }
 
         bar = new FrameLayout(context);

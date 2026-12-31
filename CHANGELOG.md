@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.6-alpha
+
+- Fixed the profile bar opening behind the car's own bottom controls. With the button parked at the bottom edge, the
+  bar opened straight into the car's climate and nav strip and was drawn over, leaving a thin dark sliver with the
+  names hidden. The bar now lifts clear of that bottom strip when the button sits low, so it always shows in full —
+  names and the Auto chip included — while still opening above the button everywhere else.
+
 ## 0.4.5-alpha
 
 - Adaptive drive mode. Turn it on under *Today* and Valet switches between the Daily and Highway profiles by road
