@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Adaptive drive mode now steps aside when you change drive mode on the car itself — not only from the app. Reaching
+  for the car's own control while Adaptive is on (Sport to overtake, say) used to be undone within a moment, because
+  Adaptive only recognised a profile picked through Valet and treated anything else as the wrong mode to correct. It
+  now sees that you took control and pauses for the rest of the drive, exactly as an in-app pick does — resuming on
+  the next drive, or the moment you tap Auto. A brief, unreadable drive-mode reading no longer trips the stand-down.
+
 ## 1.0.0
 
 First public release. Valet is an independent, offline companion for the Zeekr 7X (software 2.3). It is not made or

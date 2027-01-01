@@ -155,4 +155,56 @@ public class AdaptiveTest {
         f.run(16);
         assertEquals("Adaptive is back in charge", Profiles.HIGHWAY, f.engine.currentIndex());
     }
+
+    @Test
+    public void aCarSideChangePausesAdaptiveUntilAuto() {
+        Fake f = new Fake();
+        assertTrue(f.setup.want(Setup.Feature.ADAPTIVE, true));
+
+        f.drive(OPEN);
+        f.run(18);
+        assertEquals(Profiles.HIGHWAY, f.engine.currentIndex());
+        f.writes.clear();
+
+        // The driver reaches for the car's own control and picks a mode Valet has no profile for (Sport).
+        f.raw.put(Sig.DRIVE_MODE, 0x22010103);
+        f.run(4);
+        assertEquals("no profile matches the hand-picked mode", -1, f.engine.currentIndex());
+
+        assertTrue("a change on the car pauses Adaptive, like a pick in the app", f.engine.adaptivePaused());
+        assertTrue("and Adaptive does not force its band back", f.writes.isEmpty());
+        assertEquals("the driver's own mode stands", 0x22010103, f.raw.get(Sig.DRIVE_MODE));
+
+        // It stays stood down for the rest of the drive, even as speed keeps changing.
+        f.drive(15f);
+        f.run(16);
+        assertTrue(f.engine.adaptivePaused());
+        assertTrue(f.writes.isEmpty());
+
+        // Auto hands speed control back, and Adaptive takes charge again.
+        f.engine.resumeAdaptive();
+        assertFalse(f.engine.adaptivePaused());
+        f.drive(OPEN);
+        f.run(16);
+        assertEquals("Adaptive is back in charge", Profiles.HIGHWAY, f.engine.currentIndex());
+    }
+
+    @Test
+    public void aBlipInTheReadingDoesNotTripTheStandDown() {
+        Fake f = new Fake();
+        assertTrue(f.setup.want(Setup.Feature.ADAPTIVE, true));
+
+        f.drive(OPEN);
+        f.run(18);
+        assertEquals(Profiles.HIGHWAY, f.engine.currentIndex());
+        f.writes.clear();
+
+        // A single unreadable tick, then the mode is back: shorter than the dwell, so it is not a hand change.
+        f.raw.put(Sig.DRIVE_MODE, 0x22010103);
+        f.run(1);
+        f.raw.put(Sig.DRIVE_MODE, 0x22010101);
+        f.run(4);
+        assertFalse("a momentary blip must not stand Adaptive down", f.engine.adaptivePaused());
+        assertEquals("still in charge at Highway", Profiles.HIGHWAY, f.engine.currentIndex());
+    }
 }

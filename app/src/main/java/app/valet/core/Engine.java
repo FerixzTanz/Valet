@@ -18,6 +18,8 @@ public final class Engine {
     static final long ENTRY_WAIT_MS = 120_000;
     static final long CALM_WAIT_MS = 15_000;
     static final long PARKED_WAIT_MS = 20_000;
+    /** How long the car's drive mode must stay off Adaptive's band before it counts as a hand change, not a blip. */
+    static final long OVERRIDE_DWELL_MS = 1_500;
     static final long CLIMATE_READY_MS = 5 * 60_000;
 
     private static final class Queued {
@@ -46,6 +48,8 @@ public final class Engine {
     private boolean entryPending;
     private boolean entryChecked;
     private boolean driverChose;
+    private int adaptiveHold = -1;
+    private long divergedSince = -1;
     private Integer lastGear;
     private long parkedAt = -1;
     private Boolean climateWanted;
@@ -165,22 +169,78 @@ public final class Engine {
 
     // ---------------------------------------------------------------- adaptive: profile by speed
 
-    /** Switches Daily and Highway by road speed, unless the driver has chosen a profile by hand this drive. */
+    /**
+     * Switches Daily and Highway by road speed, unless the driver has chosen a profile by hand this drive.
+     *
+     * <p>Adaptive remembers the band it is holding ({@link #adaptiveHold}). While the car stays in that band it
+     * keeps following speed. But if the drive mode leaves that band and Adaptive did not move it there — the
+     * driver reached for the car's own control, e.g. Sport to overtake — that is a hand change: Adaptive stands
+     * down for the rest of the drive, exactly like a pick in the app, rather than fighting it back on the next
+     * tick. A short dwell ({@link #OVERRIDE_DWELL_MS}) keeps a momentary unreadable mode from tripping it.</p>
+     */
     private void adapt(long now) {
         boolean on = setup.active(Setup.Feature.ADAPTIVE);
         int slot = adaptive.want(on, driverChose, state.i(Sig.GEAR), state.f(Sig.SPEED),
                 setup.adaptiveUp(), setup.adaptiveDown(), now);
-        if (slot < 0 || busy() || currentIndex() == slot) {
+        if (slot < 0) {
+            // Off, paused by a hand pick, or not driving: Adaptive holds nothing.
+            adaptiveHold = -1;
+            divergedSince = -1;
             return;
         }
+        int cur = currentIndex();
+        if (adaptiveHold < 0) {
+            // Engaging for this drive: take the wanted band. Silent if the car is already in it.
+            divergedSince = -1;
+            if (cur == slot) {
+                adaptiveHold = slot;
+            } else if (!busy()) {
+                applyAdaptive(slot);
+            }
+            return;
+        }
+        if (cur == adaptiveHold) {
+            // Still in control: follow speed, switching band when it changes.
+            divergedSince = -1;
+            if (slot != adaptiveHold && !busy()) {
+                applyAdaptive(slot);
+            }
+            return;
+        }
+        // The drive mode left the band Adaptive was holding, and Adaptive did not move it.
+        if (busy()) {
+            // One of our own writes may still be settling; do not judge a hand change yet.
+            return;
+        }
+        if (divergedSince < 0) {
+            divergedSince = now;
+        }
+        if (now - divergedSince >= OVERRIDE_DWELL_MS) {
+            // The driver changed drive mode on the car: stand down until the next drive or a tap of Auto.
+            driverChose = true;
+            adaptiveHold = -1;
+            divergedSince = -1;
+            out.log("Drive mode changed on the car; Adaptive standing down for this drive");
+        }
+    }
+
+    /** Applies an Adaptive band through the calm gate, silently, and remembers it as held once it lands. */
+    private void applyAdaptive(int slot) {
         Profile p = profiles.get(slot);
         // Through the same calm gate as the moving button, and silent: just the badge on screen.
-        enqueue(job(p, "Adaptive to " + p.name, Gate.CALM, CALM_WAIT_MS), status -> { });
+        enqueue(job(p, "Adaptive to " + p.name, Gate.CALM, CALM_WAIT_MS), status -> {
+            if (status == WriteJob.Status.DONE) {
+                adaptiveHold = slot;
+                divergedSince = -1;
+            }
+        });
     }
 
     /** The "Auto" control: hand speed-based switching back now, after a manual pick paused it. */
     public void resumeAdaptive() {
         driverChose = false;
+        adaptiveHold = -1;
+        divergedSince = -1;
         adaptive.reset();
     }
 
